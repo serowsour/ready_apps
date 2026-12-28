@@ -94,19 +94,16 @@ fn build_ui(app: &Application) {
             let buffer = buffer.clone();
             let status = status.clone();
             dialog.connect_response(move |chooser, response| {
-                if response == gtk::ResponseType::Accept {
-                    if let Some(file) = chooser.file() {
-                        if let Some(path) = file.path() {
-                            match read_note(&path) {
-                                Ok(text) => {
-                                    buffer.set_text(&text);
-                                    status.set_text(&format!("Opened {}", path.display()));
-                                }
-                                Err(error) => status.set_text(&error),
+                if response == gtk::ResponseType::Accept && let Some(file) = chooser.file() {
+                    match file.path() {
+                        Some(path) => match read_note(&path) {
+                            Ok(text) => {
+                                buffer.set_text(&text);
+                                status.set_text(&format!("Opened {}", path.display()));
                             }
-                        } else {
-                            status.set_text("The selected document is not a local file.");
-                        }
+                            Err(error) => status.set_text(&error),
+                        },
+                        None => status.set_text("The selected document is not a local file."),
                     }
                 }
                 chooser.destroy();
@@ -131,17 +128,16 @@ fn build_ui(app: &Application) {
             let buffer = buffer.clone();
             let status = status.clone();
             dialog.connect_response(move |chooser, response| {
-                if response == gtk::ResponseType::Accept {
-                    if let Some(file) = chooser.file() {
-                        if let Some(path) = file.path() {
+                if response == gtk::ResponseType::Accept && let Some(file) = chooser.file() {
+                    match file.path() {
+                        Some(path) => {
                             let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true);
                             match fs::write(&path, text.as_str()) {
                                 Ok(()) => status.set_text(&format!("Saved {}", path.display())),
                                 Err(error) => status.set_text(&format!("Save failed: {error}")),
                             }
-                        } else {
-                            status.set_text("Choose a local destination to save this note.");
                         }
+                        None => status.set_text("Choose a local destination to save this note."),
                     }
                 }
                 chooser.destroy();
@@ -164,11 +160,11 @@ fn read_note(path: &PathBuf) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::{MAX_NOTE_BYTES, read_note};
-    use std::{fs, path::PathBuf};
+    use std::fs;
 
     #[test]
     fn reads_utf8_markdown() {
-        let path = PathBuf::from(std::env::temp_dir()).join("ready-notes-test.md");
+        let path = std::env::temp_dir().join("ready-notes-test.md");
         fs::write(&path, "# Ready OS\nHello").unwrap();
         assert_eq!(read_note(&path).unwrap(), "# Ready OS\nHello");
         let _ = fs::remove_file(path);
