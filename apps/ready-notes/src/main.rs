@@ -127,7 +127,7 @@ fn build_ui(app: &Application) {
                 Some("Save"),
                 Some("Cancel"),
             );
-            dialog.set_current_name(Some("Notes.md"));
+            dialog.set_current_name("Notes.md");
             let buffer = buffer.clone();
             let status = status.clone();
             dialog.connect_response(move |chooser, response| {
