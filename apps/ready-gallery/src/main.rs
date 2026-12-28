@@ -41,7 +41,6 @@ fn build_ui(app: &Application) {
 
     let picture = Picture::new();
     picture.set_can_shrink(true);
-    picture.set_content_fit(gtk::ContentFit::Contain);
     picture.set_alternative_text(Some("Selected image preview"));
 
     let scroller = ScrolledWindow::new();
