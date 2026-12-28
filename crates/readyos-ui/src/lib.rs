@@ -5,7 +5,8 @@ use gtk::{CssProvider, STYLE_PROVIDER_PRIORITY_APPLICATION};
 ///
 /// Applications call this once before creating their widgets. The stylesheet
 /// intentionally uses matte palette-derived surfaces, restrained borders and
-/// a single muted accent instead of decorative gradients or glow.
+/// a single muted accent instead of decorative gradients or glow. All release
+/// profile settings are defined once at the workspace root.
 pub fn install_styles() {
     let provider = CssProvider::new();
     #[allow(deprecated)]
