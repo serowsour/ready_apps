@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ready Notes
+Comment=Lightweight plain-text and Markdown notes
+Exec=ready-notes
+Icon=readyos-notes
+Terminal=false
+Categories=Office;TextEditor;
+StartupNotify=true
