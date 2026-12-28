@@ -29,7 +29,7 @@ fn build_ui(app: &Application) {
     let display = Entry::new();
     display.set_editable(false);
     display.set_focusable(false);
-    gtk4::prelude::EntryExt::set_alignment(&display, 1.0);
+    gtk::prelude::EntryExt::set_alignment(&display, 1.0);
     display.set_text("0");
     display.add_css_class("ready-display");
     display.set_height_request(76);
