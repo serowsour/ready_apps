@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ready Calc
+Comment=Ready OS native calculator
+Exec=ready-calc
+Icon=readyos-calc
+Terminal=false
+Categories=Utility;Calculator;
+StartupNotify=true
