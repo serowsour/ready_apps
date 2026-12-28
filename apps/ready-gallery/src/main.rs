@@ -4,8 +4,19 @@ use gtk::{
     FileFilter, Label, Orientation, Picture, ScrolledWindow,
 };
 use readyos_ui::install_styles;
+use std::{fs, path::Path};
 
 const APP_ID: &str = "org.readyos.gallery";
+const MAX_IMAGE_BYTES: u64 = 64 * 1024 * 1024;
+const SUPPORTED_IMAGE_MIME_TYPES: &[&str] = &[
+    "image/png",
+    "image/jpeg",
+    "image/gif",
+    "image/webp",
+    "image/bmp",
+    "image/tiff",
+    "image/svg+xml",
+];
 
 fn main() {
     let app = Application::builder().application_id(APP_ID).build();
@@ -72,15 +83,7 @@ fn build_ui(app: &Application) {
 
         let filter = FileFilter::new();
         filter.set_name(Some("Images"));
-        for mime in [
-            "image/png",
-            "image/jpeg",
-            "image/gif",
-            "image/webp",
-            "image/bmp",
-            "image/tiff",
-            "image/svg+xml",
-        ] {
+        for mime in SUPPORTED_IMAGE_MIME_TYPES {
             filter.add_mime_type(mime);
         }
         dialog.add_filter(&filter);
@@ -95,8 +98,27 @@ fn build_ui(app: &Application) {
                     .basename()
                     .map(|name| name.to_string_lossy().to_string())
                     .unwrap_or_else(|| "Selected image".to_owned());
-                preview.set_file(Some(&file));
-                status_label.set_text(&format!("Viewing {display_name}"));
+
+                let Some(path) = file.path() else {
+                    status_label.set_text("Choose an image stored on this device.");
+                    chooser.destroy();
+                    return;
+                };
+
+                match validate_image_file(&path) {
+                    Ok(()) => match gtk::gdk::Texture::from_file(&file) {
+                        Ok(texture) => {
+                            preview.set_paintable(Some(&texture));
+                            status_label.set_text(&format!("Viewing {display_name}"));
+                        }
+                        Err(error) => {
+                            status_label.set_text(&format!(
+                                "Cannot display {display_name}: {error}"
+                            ));
+                        }
+                    },
+                    Err(error) => status_label.set_text(&error),
+                }
             }
             chooser.destroy();
         });
@@ -106,34 +128,57 @@ fn build_ui(app: &Application) {
     window.present();
 }
 
+fn validate_image_file(path: &Path) -> Result<(), String> {
+    let metadata = fs::metadata(path)
+        .map_err(|error| format!("Cannot inspect the selected image: {error}"))?;
+    if !metadata.is_file() {
+        return Err("The selected item is not a regular file.".to_owned());
+    }
+    if metadata.len() > MAX_IMAGE_BYTES {
+        return Err("This image is larger than the 64 MiB preview limit.".to_owned());
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
+    use super::{MAX_IMAGE_BYTES, SUPPORTED_IMAGE_MIME_TYPES, validate_image_file};
+    use std::{fs, path::PathBuf};
 
-    #[test]
-    fn supported_image_extensions_are_case_insensitive() {
-        for name in [
-            "photo.PNG",
-            "portrait.jpeg",
-            "animation.GIF",
-            "wallpaper.webp",
-        ] {
-            let extension = Path::new(name)
-                .extension()
-                .and_then(|value| value.to_str())
-                .map(str::to_ascii_lowercase);
-            assert!(matches!(
-                extension.as_deref(),
-                Some("png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "tif" | "tiff" | "svg")
-            ));
-        }
+    fn test_path(name: &str) -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "ready-gallery-{}-{name}",
+            std::process::id()
+        ))
     }
 
     #[test]
-    fn unknown_extensions_are_not_assumed_to_be_images() {
-        let extension = Path::new("notes.txt")
-            .extension()
-            .and_then(|value| value.to_str());
-        assert_ne!(extension, Some("png"));
+    fn production_filter_contains_supported_image_mime_types() {
+        assert!(SUPPORTED_IMAGE_MIME_TYPES.contains(&"image/png"));
+        assert!(SUPPORTED_IMAGE_MIME_TYPES.contains(&"image/jpeg"));
+        assert!(SUPPORTED_IMAGE_MIME_TYPES.contains(&"image/webp"));
+        assert!(SUPPORTED_IMAGE_MIME_TYPES.contains(&"image/svg+xml"));
+    }
+
+    #[test]
+    fn image_size_limit_accepts_small_files() {
+        let path = test_path("small.png");
+        fs::write(&path, b"not-a-real-image").unwrap();
+        assert!(validate_image_file(&path).is_ok());
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn image_size_limit_rejects_oversized_files() {
+        let path = test_path("large.png");
+        fs::write(&path, vec![0_u8; MAX_IMAGE_BYTES as usize + 1]).unwrap();
+        assert!(validate_image_file(&path).unwrap_err().contains("64 MiB"));
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn missing_image_returns_a_clear_error() {
+        let path = test_path("missing.png");
+        assert!(validate_image_file(&path).is_err());
     }
 }
