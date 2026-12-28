@@ -1,5 +1,4 @@
 use gtk::gdk;
-use gtk::prelude::*;
 use gtk::{CssProvider, STYLE_PROVIDER_PRIORITY_APPLICATION};
 
 /// Install the shared Ready OS GTK style in the current display.
