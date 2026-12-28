@@ -192,4 +192,18 @@ mod tests {
     fn stopwatch_starts_at_zero() {
         assert_eq!(format_stopwatch(Duration::ZERO), "00:00.0");
     }
+
+    #[test]
+    fn paused_stopwatch_keeps_its_elapsed_duration() {
+        let mut stopwatch = super::Stopwatch::default();
+        stopwatch.toggle();
+        std::thread::sleep(Duration::from_millis(15));
+        stopwatch.toggle();
+
+        let paused_elapsed = stopwatch.elapsed();
+        assert!(!stopwatch.is_running());
+
+        std::thread::sleep(Duration::from_millis(15));
+        assert_eq!(stopwatch.elapsed(), paused_elapsed);
+    }
 }
