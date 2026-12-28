@@ -50,6 +50,7 @@ fn build_ui(app: &Application) {
     root.append(&grid);
 
     let expression = Rc::new(RefCell::new(String::new()));
+    let just_evaluated = Rc::new(Cell::new(false));
     let keys = [
         ("C", 0, 0),
         ("(", 1, 0),
@@ -89,12 +90,14 @@ fn build_ui(app: &Application) {
         button.set_vexpand(true);
 
         let expression_state = Rc::clone(&expression);
+        let just_evaluated_state = Rc::clone(&just_evaluated);
         let display_widget = display.clone();
         let status_widget = status.clone();
         button.connect_clicked(move |_| {
             let key = label;
             if key == "C" {
                 expression_state.borrow_mut().clear();
+                just_evaluated_state.set(false);
                 display_widget.set_text("0");
                 status_widget.set_text("Cleared");
                 return;
@@ -106,6 +109,7 @@ fn build_ui(app: &Application) {
                     Ok(value) => {
                         let formatted = format_value(value);
                         *expression_state.borrow_mut() = formatted.clone();
+                        just_evaluated_state.set(true);
                         display_widget.set_text(&formatted);
                         status_widget.set_text("Calculation complete");
                     }
@@ -117,17 +121,38 @@ fn build_ui(app: &Application) {
             }
 
             let mut next = expression_state.borrow().clone();
+            let previous_result = just_evaluated_state.replace(false);
+
+            if previous_result
+                && (key.chars().all(|character| character.is_ascii_digit())
+                    || key == "."
+                    || key == "(")
+            {
+                next.clear();
+            }
+
             match key {
-                "±" => {
-                    if next.starts_with('-') {
-                        next.remove(0);
-                    } else if !next.is_empty() {
-                        next.insert(0, '-');
-                    }
-                }
+                "±" => next = toggle_last_operand_sign(&next),
                 "÷" => next.push('/'),
                 "×" => next.push('*'),
                 "−" => next.push('-'),
+                "." => {
+                    let token_start = next
+                        .rfind(|character: char| "+-*/(".contains(character))
+                        .map_or(0, |index| index + 1);
+                    if next[token_start..].contains('.') {
+                        return;
+                    }
+                    if next.is_empty()
+                        || next
+                            .chars()
+                            .last()
+                            .is_some_and(|character| "+-*/(".contains(character))
+                    {
+                        next.push('0');
+                    }
+                    next.push('.');
+                }
                 _ => next.push_str(key),
             }
 
@@ -141,8 +166,10 @@ fn build_ui(app: &Application) {
     let backspace = Button::with_label("⌫");
     backspace.add_css_class("ready-secondary");
     let expression_state = Rc::clone(&expression);
+    let just_evaluated_state = Rc::clone(&just_evaluated);
     let display_widget = display.clone();
     backspace.connect_clicked(move |_| {
+        just_evaluated_state.set(false);
         expression_state.borrow_mut().pop();
         let text = expression_state.borrow().clone();
         display_widget.set_text(if text.is_empty() { "0" } else { &text });
@@ -158,6 +185,82 @@ fn build_ui(app: &Application) {
         .child(&root)
         .build();
     window.present();
+}
+
+fn toggle_last_operand_sign(expression: &str) -> String {
+    let characters: Vec<char> = expression.chars().collect();
+    let Some(last) = characters.last().copied() else {
+        return "-".to_owned();
+    };
+
+    if last == ')' {
+        let mut depth = 0usize;
+        let mut opening = None;
+        for (index, character) in characters.iter().enumerate().rev() {
+            match character {
+                ')' => depth += 1,
+                '(' => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        opening = Some(index);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        let Some(opening) = opening else {
+            return expression.to_owned();
+        };
+        if opening > 0
+            && characters[opening - 1] == '-'
+            && is_unary_minus(&characters, opening - 1)
+        {
+            let mut result = characters;
+            result.remove(opening - 1);
+            return result.into_iter().collect();
+        }
+
+        let mut result = characters;
+        result.insert(opening, '-');
+        return result.into_iter().collect();
+    }
+
+    if last.is_ascii_digit() || last == '.' {
+        let mut start = characters.len() - 1;
+        while start > 0
+            && (characters[start - 1].is_ascii_digit() || characters[start - 1] == '.')
+        {
+            start -= 1;
+        }
+
+        if start > 0
+            && characters[start - 1] == '-'
+            && is_unary_minus(&characters, start - 1)
+        {
+            let mut result = characters;
+            result.remove(start - 1);
+            return result.into_iter().collect();
+        }
+
+        let mut result = characters;
+        result.insert(start, '-');
+        return result.into_iter().collect();
+    }
+
+    if "+-*/(".contains(last) {
+        return format!("{expression}-");
+    }
+
+    expression.to_owned()
+}
+
+fn is_unary_minus(characters: &[char], index: usize) -> bool {
+    index == 0
+        || characters
+            .get(index - 1)
+            .is_some_and(|character| "+-*/(".contains(*character))
 }
 
 fn format_value(value: f64) -> String {
@@ -330,5 +433,24 @@ mod tests {
     #[test]
     fn trailing_input_is_rejected() {
         assert!(evaluate_expression("2 + 2 abc").is_err());
+    }
+
+    #[test]
+    fn sign_toggle_changes_only_the_last_operand() {
+        assert_eq!(super::toggle_last_operand_sign("12+3"), "12+-3");
+        assert_eq!(super::toggle_last_operand_sign("12+-3"), "12+3");
+        assert_eq!(super::toggle_last_operand_sign("12-3"), "12--3");
+        assert_eq!(super::toggle_last_operand_sign("12--3"), "12-3");
+    }
+
+    #[test]
+    fn sign_toggle_handles_parenthesised_last_operand() {
+        assert_eq!(super::toggle_last_operand_sign("2*(3+4)"), "2*-(3+4)");
+        assert_eq!(super::toggle_last_operand_sign("2*-(3+4)"), "2*(3+4)");
+    }
+
+    #[test]
+    fn subtraction_followed_by_a_negative_operand_is_valid() {
+        assert_eq!(evaluate_expression("12--3").unwrap(), 15.0);
     }
 }
