@@ -25,7 +25,7 @@ The full workspace CI run 24 (ID `52389085939`) passed formatting, catalog valid
 
 | Area | Finding | Severity | Required work |
 |---|---|---:|---|
-| Dependency reproducibility | The workspace has no committed `Cargo.lock`. | High | Generate and commit a lockfile from the supported Arch toolchain; review dependency updates deliberately. |
+| Dependency reproducibility | At audit time, no committed `Cargo.lock` was found. | High | Generate and commit a lockfile from the supported Arch toolchain; review dependency updates deliberately. |
 | Packaging | No application PKGBUILDs or signed Ready OS packages were found for the workspace applications. | Blocker | Add reproducible package recipes and validate packages in an Arch build environment. |
 | Default bundle | `apps/catalog.json` correctly marks the default bundle as `planned`; implemented source folders are marked `prototype`. | Blocker | Do not put these applications in the default ISO until package, runtime, accessibility and update tests pass. |
 | Installation | No integrated graphical installer exists in this application workspace. | Blocker | Implement and test in the distribution repository, not as a misleading placeholder app. |
@@ -51,11 +51,11 @@ The full workspace CI run 24 (ID `52389085939`) passed formatting, catalog valid
 
 ### Ready Gallery — `apps/ready-gallery/src/main.rs`
 
-- The current implementation opens one local image and places it in a GTK Picture. It is a basic preview, not yet a full gallery/viewer.
-- The UI calls `Picture::set_file` without a tested decode/error path. A corrupt, unsupported or oversized file can leave an empty preview with no useful explanation.
-- The unit test duplicates an extension list, while production filtering is based on MIME types. The test does not exercise the production filter and may pass even if the actual chooser filter is wrong.
-- No zoom, rotate, next/previous navigation, directory browsing, EXIF orientation behavior or save/export path is implemented.
-- Required work: move supported MIME/type policy into testable shared code; validate loading errors; impose sensible resource limits; test large, malformed and unusual-format images.
+- **Source fix prepared:** PR #6 (`7fb661f2e67b043415b10a1d5ee543222392675b`) moves the MIME type list into shared production/test code, rejects non-local/non-regular file selections, imposes a 64 MiB compressed-file limit and reports GDK decode errors while retaining the previous preview.
+- Original implementation CI run 38 (ID `52391136706`) passed all six workspace stages: formatting, catalog, desktop entries, unit tests, compilation and Clippy.
+- A mainline-based PR #6 was created after the other app fixes merged so Gallery's changes can be integrated without relying on an outdated PR base. Its current CI run 42 must complete before merge; do not call the Gallery fix merged until then.
+- The implementation remains a single-image preview. Folder navigation, zoom, rotate, next/previous, EXIF orientation, save/export and protection against decompression bombs via image-dimension limits are not implemented.
+- Required work: run the current PR head through CI, then add decoded-dimension limits and runtime tests for malformed/large images.
 
 ### Ready Notes — `apps/ready-notes/src/main.rs`
 
@@ -67,36 +67,33 @@ The full workspace CI run 24 (ID `52389085939`) passed formatting, catalog valid
 
 ### Ready Clock — `apps/ready-clock/src/main.rs`
 
-- The stopwatch uses `Instant`, which is appropriate for elapsed-time measurement and avoids wall-clock changes affecting the stopwatch.
-- One 100 ms timer updates both the wall clock and stopwatch. The clock display only needs a one-second update; the 100 ms wake-up is unnecessary when the stopwatch is stopped.
-- Alarms and countdown timers are not implemented although they are part of the planned clock application scope.
-- Required work: separate the wall-clock refresh cadence from a running stopwatch; add timer/alarm behavior only with persistence, notification and suspend/resume tests.
+- **Performance fix merged:** PR #3 (head `a0b2c82ab8566a78aa03c39b255b999a630c60fb`, merge commit `1283dc8a486519b70b25f3baf3d5676cd7a10f81`) updates the wall clock once per second and creates a 100 ms stopwatch timer only while the stopwatch runs. Pause and Reset remove the timer.
+- PR head CI run 35 (ID `52390798054`) passed formatting, catalog, desktop entries, tests, workspace compilation and Clippy.
+- Alarms and countdown timers are still not implemented. Add persistence, notification and suspend/resume tests before those features are advertised.
 
 ### Ready OS Update Agent — `apps/readyos-update-agent/src/main.rs`
 
-- The agent checks Arch package updates through `checkupdates`, shows a notification and a StatusNotifier item, and offers a user-initiated full `pacman -Syu` in Konsole. It does not collect or store the user's password.
-- It is not currently packaged, installed in the ISO, or accompanied by a verified systemd/autostart integration. `pacman-contrib` is not present in the current live package list, so the required `checkupdates` executable is not guaranteed to exist.
-- It only checks Arch package updates. It does not check Ready OS release manifests, signed Ready OS repositories, app minimum-version constraints or major/minor OS releases.
-- Persistent state stores only a count. On restart, a saved count of zero is indistinguishable from “never checked”, so the tray can incorrectly show “checking updates”.
-- Notifications are triggered only when the count increases. A changed set of available package versions with the same count can be missed.
-- State falls back to `/tmp` if neither `XDG_STATE_HOME` nor `HOME` is set; state writes are not atomic.
-- External commands have no timeout. A blocked NetworkManager or pacman-contrib command can stall the event loop.
-- The post-update follow-up timer starts after the terminal is spawned, not after the update process exits. It can check while the update is still running.
-- Required work: define secure state behavior; store package identities and last-check status; use atomic state writes; add command timeouts; wait for the user-initiated transaction to finish before checking again; package and integrate it; implement signed Ready OS release checking separately.
+- **Hardening fix merged:** PR #5 (head `d23c33aca605de8c8f86e60c90e5428a52bf8be8`, merge commit `810f8edfd3b3391270bdebbc6f9ebf405ba6bf3e`) adds command timeouts with child-process cleanup, a full sorted package/version snapshot, a last-successful-check timestamp, atomic state persistence under the user's XDG state directory, and update-process completion tracking before follow-up checks.
+- PR head CI run 40 (ID `52391274344`) passed formatting, catalog, desktop entries, unit tests, workspace compilation and Clippy.
+- The agent remains an Arch package update prototype only. It invokes `checkupdates` from `pacman-contrib`, which is not yet included in the live package profile; the agent itself is not packaged or installed in the ISO.
+- It does not check Ready OS signed release manifests, minimum OS/app API constraints or major/minor release channels. No signed Ready OS package repository or UI transaction controller exists.
+- It offers the user a full `sudo pacman -Syu` terminal action; it does not collect, store or pipe passwords. It does not silently install updates.
+- Required work: create and test the Arch package recipe and autostart/systemd integration; include required dependencies only after validation; add signed Ready OS release metadata and signature verification separately; connect the user-visible workflow to the future Ready CLI and recovery design.
 
 ## Shared UI — `crates/readyos-ui`
 
 - The CSS defines one hard-coded dark palette. It does not follow a light system palette or a user-selected wallpaper-derived accent.
-- The current title, calculator display and clock typography are relatively large compared with the owner's compact/minimal desktop direction.
-- No contrast, high-DPI, text scaling, reduced-motion or light-theme visual regression tests are present.
-- Required work: centralize semantic design tokens, support dark/light palettes and user accent selection, then validate real screenshots rather than treating a passing CSS parser as a visual test.
+- The current GTK stylesheet remains a fixed dark palette. It does not yet adapt to a light scheme, wallpaper-derived accent, contrast preference or reduced-motion preference.
+- A desktop clock typography reduction was made in the Plasma QML separately; it does not change all GTK application typography.
+- No high-DPI, text-scaling, screen-reader, contrast or reduced-motion visual regression tests are present.
+- Required work: centralize semantic design tokens, support dark/light palette variants and user accent selection, then validate genuine application screenshots rather than treating a passing CSS parser as a visual test.
 
 ## CI and local verification status
 
 The workflow `.github/workflows/apps-ci.yml` runs formatting, catalog/desktop-entry validation, unit tests, compilation and Clippy.
 - Run 20 (ID `52387846292`) was a historical formatting-only failure; later corrections were checked by run 24.
-- Calculator PR #2 head run 30 and Notes PR #1 head run 31 both passed all six workspace stages, including compilation and Clippy.
-- Post-merge runs 32/33 were started on the merged default branch; run 32 was cancelled by subsequent pushes after the PR-head run had already passed. Run 33 is the post-merge Notes run.
+- Calculator PR #2 head run 30, Notes PR #1 head run 31, Clock PR #3 head run 35, Gallery original PR #4 run 38, and Update Agent PR #5 run 40 passed all six workspace stages, including compilation and Clippy.
+- Calculator, Notes, Clock and Update Agent changes are merged. Gallery's mainline-based PR #6 uses head `7fb661f2e67b043415b10a1d5ee543222392675b`; run 42 is the required final verification before merge.
 - No local Rust compiler, Cargo, GTK 4 development files, QEMU or KVM device were available in the audit environment. No local compile, UI launch or screenshot is claimed.
 
 ## Release gate
