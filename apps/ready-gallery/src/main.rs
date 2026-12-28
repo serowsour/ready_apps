@@ -88,7 +88,9 @@ fn build_ui(app: &Application) {
         let preview = preview.clone();
         let status_label = status_label.clone();
         dialog.connect_response(move |chooser, response| {
-            if response == gtk::ResponseType::Accept && let Some(file) = chooser.file() {
+            if response == gtk::ResponseType::Accept
+                && let Some(file) = chooser.file()
+            {
                 let display_name = file
                     .basename()
                     .map(|name| name.to_string_lossy().to_string())
