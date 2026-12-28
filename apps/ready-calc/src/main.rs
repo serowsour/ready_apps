@@ -1,7 +1,5 @@
 use gtk::prelude::*;
-use gtk::{
-    Application, ApplicationWindow, Box as GtkBox, Button, Entry, Grid, Label, Orientation,
-};
+use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Entry, Grid, Label, Orientation};
 use readyos_ui::install_styles;
 use std::{cell::RefCell, rc::Rc};
 
