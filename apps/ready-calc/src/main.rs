@@ -1,7 +1,7 @@
 use gtk::prelude::*;
 use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Entry, Grid, Label, Orientation};
 use readyos_ui::install_styles;
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::{Cell, RefCell}, rc::Rc};
 
 const APP_ID: &str = "org.readyos.calc";
 
