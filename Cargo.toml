@@ -1,0 +1,11 @@
+[workspace]
+members = [
+  "crates/readyos-ui",
+  "apps/ready-settings",
+  "apps/ready-calc",
+  "apps/ready-gallery",
+  "apps/ready-notes",
+  "apps/ready-clock",
+  "apps/readyos-update-agent",
+]
+resolver = "3"

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "catalog_version": "0.1.0",
+  "application_api_version": "0.1.0",
+  "source_repository": "https://github.com/serowsour/ready_apps",
+  "default_system_bundle": {
+    "id": "readyos-system-apps",
+    "status": "planned",
+    "description": "First-party Ready OS applications intended to be installed by default once their release gates pass.",
+    "apps": [
+      "ready-settings",
+      "ready-capture",
+      "ready-gallery",
+      "ready-calc",
+      "ready-notes",
+      "ready-clock",
+      "ready-recorder",
+      "ready-touch",
+      "ready-input-recovery",
+      "ready-layout-studio",
+      "ready-credits",
+      "ready-help",
+      "ready-chess",
+      "ready-cards"
+    ]
+  },
+  "apps": [
+    {"id":"ready-settings","name":"Ready Settings","version":"0.1.0","status":"prototype","minimum_os_version":"0.1.0","minimum_app_api_version":"0.1.0","package":"ready-settings"},
+    {"id":"ready-calc","name":"Ready Calc","version":"0.1.0","status":"prototype","minimum_os_version":"0.1.0","minimum_app_api_version":"0.1.0","package":"ready-calc"},
+    {"id":"ready-gallery","name":"Ready Gallery","version":"0.1.0","status":"prototype","minimum_os_version":"0.1.0","minimum_app_api_version":"0.1.0","package":"ready-gallery"},
+    {"id":"ready-notes","name":"Ready Notes","version":"0.1.0","status":"prototype","minimum_os_version":"0.1.0","minimum_app_api_version":"0.1.0","package":"ready-notes"},
+    {"id":"ready-clock","name":"Ready Clock","version":"0.1.0","status":"prototype","minimum_os_version":"0.1.0","minimum_app_api_version":"0.1.0","package":"ready-clock"},
+    {"id":"readyos-update-agent","name":"Ready OS Update Agent","version":"0.1.0","status":"prototype","minimum_os_version":"0.1.0","minimum_app_api_version":"0.1.0","package":"readyos-update-agent"},
+    {"id":"ready-capture","name":"Ready Capture","version":"0.1.0","status":"planned","minimum_os_version":"0.1.0","minimum_app_api_version":"0.1.0","package":"ready-capture"},
+    {"id":"ready-recorder","name":"Ready Recorder","version":"0.1.0","status":"planned","minimum_os_version":"0.1.0","minimum_app_api_version":"0.1.0","package":"ready-recorder"},
+    {"id":"ready-touch","name":"Ready Touch","version":"0.1.0","status":"planned","minimum_os_version":"0.1.0","minimum_app_api_version":"0.1.0","package":"ready-touch"},
+    {"id":"ready-input-recovery","name":"Ready Input Recovery","version":"0.1.0","status":"planned","minimum_os_version":"0.1.0","minimum_app_api_version":"0.1.0","package":"ready-input-recovery"},
+    {"id":"ready-layout-studio","name":"Ready Layout Studio","version":"0.1.0","status":"planned","minimum_os_version":"0.1.0","minimum_app_api_version":"0.1.0","package":"ready-layout-studio"},
+    {"id":"ready-credits","name":"Ready Credits","version":"0.1.0","status":"planned","minimum_os_version":"0.1.0","minimum_app_api_version":"0.1.0","package":"ready-credits"},
+    {"id":"ready-help","name":"Ready Help","version":"0.1.0","status":"planned","minimum_os_version":"0.1.0","minimum_app_api_version":"0.1.0","package":"ready-help"},
+    {"id":"ready-chess","name":"Ready Chess","version":"0.1.0","status":"planned","minimum_os_version":"0.1.0","minimum_app_api_version":"0.1.0","package":"ready-chess"},
+    {"id":"ready-cards","name":"Ready Cards","version":"0.1.0","status":"planned","minimum_os_version":"0.1.0","minimum_app_api_version":"0.1.0","package":"ready-cards"},
+    {"id":"infinite-stories","name":"Infinite Stories","version":"0.1.0","status":"coming-soon","minimum_os_version":"0.1.0","minimum_app_api_version":"0.1.0"}
+  ]
+}
