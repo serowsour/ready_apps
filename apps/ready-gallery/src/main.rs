@@ -1,9 +1,9 @@
 use gtk::prelude::*;
-use readyos_ui::install_styles;
 use gtk::{
-    Application, ApplicationWindow, Box as GtkBox, Button, FileChooserAction,
-    FileChooserNative, FileFilter, Label, Orientation, Picture, ScrolledWindow,
+    Application, ApplicationWindow, Box as GtkBox, Button, FileChooserAction, FileChooserNative,
+    FileFilter, Label, Orientation, Picture, ScrolledWindow,
 };
+use readyos_ui::install_styles;
 
 const APP_ID: &str = "org.readyos.gallery";
 
@@ -113,7 +113,12 @@ mod tests {
 
     #[test]
     fn supported_image_extensions_are_case_insensitive() {
-        for name in ["photo.PNG", "portrait.jpeg", "animation.GIF", "wallpaper.webp"] {
+        for name in [
+            "photo.PNG",
+            "portrait.jpeg",
+            "animation.GIF",
+            "wallpaper.webp",
+        ] {
             let extension = Path::new(name)
                 .extension()
                 .and_then(|value| value.to_str())
