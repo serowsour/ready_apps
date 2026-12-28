@@ -112,9 +112,8 @@ fn build_ui(app: &Application) {
                             status_label.set_text(&format!("Viewing {display_name}"));
                         }
                         Err(error) => {
-                            status_label.set_text(&format!(
-                                "Cannot display {display_name}: {error}"
-                            ));
+                            status_label
+                                .set_text(&format!("Cannot display {display_name}: {error}"));
                         }
                     },
                     Err(error) => status_label.set_text(&error),
@@ -146,10 +145,7 @@ mod tests {
     use std::{fs, path::PathBuf};
 
     fn test_path(name: &str) -> PathBuf {
-        std::env::temp_dir().join(format!(
-            "ready-gallery-{}-{name}",
-            std::process::id()
-        ))
+        std::env::temp_dir().join(format!("ready-gallery-{}-{name}", std::process::id()))
     }
 
     #[test]
