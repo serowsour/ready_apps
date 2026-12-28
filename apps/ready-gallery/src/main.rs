@@ -88,15 +88,13 @@ fn build_ui(app: &Application) {
         let preview = preview.clone();
         let status_label = status_label.clone();
         dialog.connect_response(move |chooser, response| {
-            if response == gtk::ResponseType::Accept {
-                if let Some(file) = chooser.file() {
-                    let display_name = file
-                        .basename()
-                        .map(|name| name.to_string_lossy().to_string())
-                        .unwrap_or_else(|| "Selected image".to_owned());
-                    preview.set_file(Some(&file));
-                    status_label.set_text(&format!("Viewing {display_name}"));
-                }
+            if response == gtk::ResponseType::Accept && let Some(file) = chooser.file() {
+                let display_name = file
+                    .basename()
+                    .map(|name| name.to_string_lossy().to_string())
+                    .unwrap_or_else(|| "Selected image".to_owned());
+                preview.set_file(Some(&file));
+                status_label.set_text(&format!("Viewing {display_name}"));
             }
             chooser.destroy();
         });
