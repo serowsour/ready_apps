@@ -115,12 +115,7 @@ fn build_ui(app: &Application) {
             let window_for_action = window.clone();
             let dirty_for_action = Rc::clone(&dirty);
             confirm_discard(&window, &dirty, move || {
-                open_note_dialog(
-                    &window_for_action,
-                    &buffer,
-                    &status,
-                    &dirty_for_action,
-                );
+                open_note_dialog(&window_for_action, &buffer, &status, &dirty_for_action);
             });
         }
     });
