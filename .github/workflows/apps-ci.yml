@@ -1,0 +1,69 @@
+name: Ready OS applications CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "apps/**"
+      - "crates/**"
+      - "docs/**"
+      - ".github/workflows/apps-ci.yml"
+  pull_request:
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "apps/**"
+      - "crates/**"
+      - "docs/**"
+      - ".github/workflows/apps-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ready-apps-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Format, test, check and lint workspace
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install GTK development libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libgtk-4-dev libglib2.0-dev libpango1.0-dev \
+            libcairo2-dev libgdk-pixbuf-2.0-dev libgraphene-1.0-dev \
+            desktop-file-utils
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Validate application catalog
+        run: python -m json.tool apps/catalog.json > /dev/null
+
+      - name: Validate desktop entries
+        run: |
+          find apps -type f -name '*.desktop' -print0 | \
+            xargs -0 -r -n1 desktop-file-validate
+
+      - name: Run unit tests
+        run: cargo test --workspace --all-targets
+
+      - name: Check workspace compilation
+        run: cargo check --workspace --all-targets
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
