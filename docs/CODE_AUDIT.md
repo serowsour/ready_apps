@@ -17,9 +17,9 @@ Because the formatting step failed, catalog validation, desktop-entry validation
 
 Formatting corrections were committed:
 - Gallery: `f4205b5a3c3f2d6fb780201d013236130e640a38`
-- Notes final indentation correction: `28ac6cd0ed888daedb742727dd969c754307aefb`
+- Notes formatting follow-ups: `28ac6cd0ed888daedb742727dd969c754307aefb`, then final data-safety formatting in PR #1.
 
-An intermediate Notes formatting commit (`1e9b72efc4e681a89dd012b4539c5f553a53ebc1`) was superseded by the final correction above. No post-correction CI run or successful status check was returned during this audit. The corrections must therefore be treated as **unverified** until the workflow is run on the resulting head commit.
+The full workspace CI run 24 (ID `52389085939`) passed formatting, catalog validation, desktop-entry validation, unit tests, workspace compilation and Clippy on the pre-fix baseline. Run 20 remains a historical formatter-only failure; it is not the current CI state.
 
 ## Workspace and release blockers
 
@@ -44,11 +44,10 @@ An intermediate Notes formatting commit (`1e9b72efc4e681a89dd012b4539c5f553a53eb
 ### Ready Calc — `apps/ready-calc/src/main.rs`
 
 - The arithmetic parser supports precedence, parentheses, unary signs and division-by-zero detection. Existing unit tests cover several of these paths.
-- The `±` button toggles the sign at the beginning of the entire expression. For example, on `12+3` it changes the expression to `-12+3`, not `12-3`. This is a functional bug.
-- After `=`, entering a digit appends it to the previous result instead of starting a new expression. A normal calculator needs an explicit “result just shown” input state.
-- Output formatting is limited to ten fractional decimal places and can round results without indicating that precision was lost.
-- The parser has no explicit input-length limit. Add one before considering untrusted or keyboard-entered input.
-- Required work: isolate the current operand sign logic; model post-equals input; add tests for sequential calculations, leading zeroes, repeated decimal points and long expressions; decide and document precision behavior.
+- **Fixed and merged:** PR #2 (`4de88aff9c97f5cb2982b01de66b6376cca6466e`, merge commit `8d615a7ceb04e73ac75375fd63b13ce6e0156fab`) now toggles the current operand sign, handles a final parenthesized operand, prevents repeated decimal points in the current token, and starts a fresh expression for a digit/dot/open-parenthesis after equals.
+- Added tests for sign toggling and expressions such as `12--3`.
+- The PR head CI run 30 (ID `52390017952`) passed formatting, catalog validation, desktop entries, tests, compilation and Clippy.
+- Remaining: output formatting is limited to ten fractional decimal places and can round without indicating precision loss; no explicit expression-length limit. Expand tests for repeated calculations, leading zeroes, exponent/overflow and long expressions before release.
 
 ### Ready Gallery — `apps/ready-gallery/src/main.rs`
 
@@ -60,13 +59,11 @@ An intermediate Notes formatting commit (`1e9b72efc4e681a89dd012b4539c5f553a53eb
 
 ### Ready Notes — `apps/ready-notes/src/main.rs`
 
-- The Open and New actions can replace or clear the current buffer without warning. Unsaved text can be lost. This is a **high-priority data-loss bug**.
-- Saving uses `fs::write` directly on the destination. It truncates the target before the write completes; an interrupted write can leave a partial file. Use a same-directory temporary file, sync it, then atomically rename it.
-- `read_note` checks metadata and then reads the entire file. The size check has a time-of-check/time-of-use gap. Enforce the limit while reading, not only before reading.
-- The function accepts `&PathBuf` rather than `&Path`; prefer the more general borrowed path type.
-- The test uses a fixed filename in the shared temporary directory, which can collide with another test process.
-- Tests do not yet cover oversize files, invalid UTF-8, atomic-save failures or dirty-buffer confirmation.
-- Required work: add dirty-state tracking and confirmation; implement bounded reads and atomic writes; use unique test paths; test failure and recovery cases.
+- **Fixed and merged:** PR #1 (`95b7071f4863e8b15eebbcefde9f8008a5942b61`, merge commit `bdd27d1cb5839e1351f1c73ec0bb200ea256de99)) tracks unsaved edits and asks before New/Open discard them.
+- Reads are now bounded while streaming bytes, invalid UTF-8 is rejected explicitly, and saves use a same-directory temporary file, `sync_all`, then rename.
+- Tests cover oversized input, invalid UTF-8 and successful replacement. Temporary test names are process-specific.
+- PR head CI run 31 (ID `52390144676`) passed formatting, catalog validation, desktop entries, unit tests, workspace compilation and Clippy.
+- Remaining: add tests for failed write/rename cleanup, dirty-buffer dialog responses and permission preservation when replacing an existing file.
 
 ### Ready Clock — `apps/ready-clock/src/main.rs`
 
@@ -96,9 +93,10 @@ An intermediate Notes formatting commit (`1e9b72efc4e681a89dd012b4539c5f553a53eb
 
 ## CI and local verification status
 
-The workflow `.github/workflows/apps-ci.yml` is correctly structured to run formatting, catalog/desktop-entry validation, unit tests, compilation and Clippy. However:
-- Run 20 stopped at formatting, so later steps were skipped.
-- The formatting source changes listed above have not been verified by a subsequent green run.
+The workflow `.github/workflows/apps-ci.yml` runs formatting, catalog/desktop-entry validation, unit tests, compilation and Clippy.
+- Run 20 (ID `52387846292`) was a historical formatting-only failure; later corrections were checked by run 24.
+- Calculator PR #2 head run 30 and Notes PR #1 head run 31 both passed all six workspace stages, including compilation and Clippy.
+- Post-merge runs 32/33 were started on the merged default branch; run 32 was cancelled by subsequent pushes after the PR-head run had already passed. Run 33 is the post-merge Notes run.
 - No local Rust compiler, Cargo, GTK 4 development files, QEMU or KVM device were available in the audit environment. No local compile, UI launch or screenshot is claimed.
 
 ## Release gate
