@@ -95,8 +95,8 @@ fn build_ui(app: &Application) {
             let status = status.clone();
             dialog.connect_response(move |chooser, response| {
                 if response == gtk::ResponseType::Accept
-                && let Some(file) = chooser.file()
-            {
+                    && let Some(file) = chooser.file()
+                {
                     match file.path() {
                         Some(path) => match read_note(&path) {
                             Ok(text) => {
@@ -131,8 +131,8 @@ fn build_ui(app: &Application) {
             let status = status.clone();
             dialog.connect_response(move |chooser, response| {
                 if response == gtk::ResponseType::Accept
-                && let Some(file) = chooser.file()
-            {
+                    && let Some(file) = chooser.file()
+                {
                     match file.path() {
                         Some(path) => {
                             let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true);
