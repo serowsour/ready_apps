@@ -4,9 +4,7 @@
 //! does not duplicate NetworkManager, PipeWire, KScreen or polkit control paths.
 
 use gtk::prelude::*;
-use gtk::{
-    Application, ApplicationWindow, Box as GtkBox, Button, Image, Label, Orientation,
-};
+use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Image, Label, Orientation};
 use readyos_ui::install_styles;
 use std::process::Command;
 
@@ -110,9 +108,7 @@ fn build_ui(app: &Application) {
     title.add_css_class("ready-title");
     title.set_halign(gtk::Align::Start);
 
-    let subtitle = Label::new(Some(
-        "System preferences and Ready OS controls.",
-    ));
+    let subtitle = Label::new(Some("System preferences and Ready OS controls."));
     subtitle.add_css_class("ready-muted");
     subtitle.set_halign(gtk::Align::Start);
 
@@ -172,8 +168,7 @@ fn build_ui(app: &Application) {
 
     let status_for_button = status.clone();
     open_kde.connect_clicked(move |_| match Command::new("systemsettings").spawn() {
-        Ok(_) => status_for_button
-            .set_text("System Settings opened."),
+        Ok(_) => status_for_button.set_text("System Settings opened."),
         Err(error) => {
             status_for_button.set_text(&format!("Could not open System Settings: {error}"))
         }
@@ -243,4 +238,3 @@ fn build_ui(app: &Application) {
 
     window.present();
 }
-
