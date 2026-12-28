@@ -159,7 +159,9 @@ fn load_state() -> StoredState {
 
 fn save_state(state: &StoredState) {
     let Some(path) = state_path() else {
-        eprintln!("Ready OS Update Agent: no user state directory is available; state was not saved.");
+        eprintln!(
+            "Ready OS Update Agent: no user state directory is available; state was not saved."
+        );
         return;
     };
     let Some(parent) = path.parent() else {
@@ -281,9 +283,7 @@ async fn show_notification(count: usize) {
     }
 }
 
-fn open_full_upgrade_terminal(
-    completion_tx: mpsc::UnboundedSender<TrayAction>,
-) -> bool {
+fn open_full_upgrade_terminal(completion_tx: mpsc::UnboundedSender<TrayAction>) -> bool {
     // User-initiated fallback until Ready CLI and the graphical Update Center
     // are implemented. sudo prompts in the terminal; this process never
     // collects, stores or pipes a password.
@@ -407,9 +407,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        CheckOutcome, StoredState, package_snapshot_changed, parse_checkupdates,
-    };
+    use super::{CheckOutcome, StoredState, package_snapshot_changed, parse_checkupdates};
 
     #[test]
     fn parses_available_updates() {
@@ -470,8 +468,7 @@ mod tests {
 
     #[test]
     fn legacy_state_without_snapshot_fields_remains_readable() {
-        let state: StoredState =
-            serde_json::from_str(r#"{ "last_pending_count": 2 }"#).unwrap();
+        let state: StoredState = serde_json::from_str(r#"{ "last_pending_count": 2 }"#).unwrap();
         assert_eq!(state.last_pending_count, 2);
         assert!(state.last_pending_packages.is_empty());
         assert_eq!(state.last_check_epoch, None);
