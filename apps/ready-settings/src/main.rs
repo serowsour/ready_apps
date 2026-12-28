@@ -5,8 +5,7 @@
 
 use gtk::prelude::*;
 use gtk::{
-    Application, ApplicationWindow, Box as GtkBox, Button, CssProvider, Image, Label, Orientation,
-    STYLE_PROVIDER_PRIORITY_APPLICATION,
+    Application, ApplicationWindow, Box as GtkBox, Button, Image, Label, Orientation,
 };
 use readyos_ui::install_styles;
 use std::process::Command;
@@ -31,49 +30,49 @@ const SECTIONS: &[Section] = &[
     Section {
         name: "Appearance",
         title: "Make the desktop yours",
-        description: "Theme, wallpaper, fonts, icons and desktop effects are currently managed by KDE Plasma. Ready OS provides the visual theme and preset, while the detailed controls open in KDE System Settings.",
+        description: "Theme, wallpaper, fonts, icons and desktop effects.",
         delegates_to_kde: true,
     },
     Section {
         name: "Devices",
         title: "Connected devices",
-        description: "Keyboard, mouse, touchpad, printers and removable devices are managed by the upstream KDE and system services. Ready OS will add a unified device overview without bypassing those services.",
+        description: "Keyboard, pointer, touchpad, printers and removable drives.",
         delegates_to_kde: true,
     },
     Section {
         name: "Network",
         title: "Network and connections",
-        description: "Wi-Fi, wired networks, VPNs and connection policies are controlled through NetworkManager and KDE's native settings module. Ready OS will provide a shared entry point, not a second network manager.",
+        description: "Wi-Fi, wired connections and VPN. NetworkManager provides the connection backend.",
         delegates_to_kde: true,
     },
     Section {
         name: "Sound",
         title: "Audio devices",
-        description: "Input, output, volume and audio routing are handled by PipeWire/WirePlumber and Plasma's audio controls. Open the native settings page to manage the devices currently connected.",
+        description: "Input, output and audio routing.",
         delegates_to_kde: true,
     },
     Section {
         name: "Displays",
         title: "Screens and layout",
-        description: "Resolution, refresh rate, scaling, rotation and monitor arrangement are managed by KScreen. The Ready OS control panel will provide a unified shortcut to these native controls.",
+        description: "Resolution, refresh rate, scaling and monitor layout.",
         delegates_to_kde: true,
     },
     Section {
         name: "Privacy",
         title: "Privacy controls",
-        description: "Privacy indicators, camera and microphone permissions, firewall status and app access controls are planned. This section is not active yet and does not pretend to change permissions.",
+        description: "Camera and microphone indicators, application access and firewall controls are planned. This section is not active yet.",
         delegates_to_kde: false,
     },
     Section {
         name: "Touch & Input",
         title: "Touch and input recovery",
-        description: "Touch gestures, virtual keyboard options, layout recovery and accessibility input tools are planned. No input settings are modified by this prototype.",
+        description: "Touch gestures, virtual keyboard and input recovery are planned.",
         delegates_to_kde: false,
     },
     Section {
         name: "System",
         title: "System information and maintenance",
-        description: "System update status, snapshots, recovery and hardware information will be integrated here as their underlying services become available and tested.",
+        description: "Updates, snapshots, backups and recovery are planned.",
         delegates_to_kde: true,
     },
 ];
@@ -112,7 +111,7 @@ fn build_ui(app: &Application) {
     title.set_halign(gtk::Align::Start);
 
     let subtitle = Label::new(Some(
-        "System controls and desktop preferences.",
+        "System preferences and Ready OS controls.",
     ));
     subtitle.add_css_class("ready-muted");
     subtitle.set_halign(gtk::Align::Start);
@@ -161,11 +160,11 @@ fn build_ui(app: &Application) {
     card_copy.set_xalign(0.0);
     card_copy.set_wrap(true);
 
-    let open_kde = Button::with_label("Open KDE System Settings");
+    let open_kde = Button::with_label("Open System Settings");
     open_kde.add_css_class("ready-primary");
 
     let status = Label::new(Some(
-        "KDE System Settings owns the detailed controls for the selected section.",
+        "System controls are provided by KDE and native Linux services.",
     ));
     status.add_css_class("ready-muted");
     status.set_halign(gtk::Align::Start);
@@ -174,9 +173,9 @@ fn build_ui(app: &Application) {
     let status_for_button = status.clone();
     open_kde.connect_clicked(move |_| match Command::new("systemsettings").spawn() {
         Ok(_) => status_for_button
-            .set_text("KDE System Settings was launched in the current user session."),
+            .set_text("System Settings opened."),
         Err(error) => {
-            status_for_button.set_text(&format!("Could not launch KDE System Settings: {error}"))
+            status_for_button.set_text(&format!("Could not open System Settings: {error}"))
         }
     });
 
@@ -186,7 +185,7 @@ fn build_ui(app: &Application) {
     card.append(&status);
 
     let note = Label::new(Some(
-        "Privacy and Touch & Input are clearly marked as planned until their controls are implemented and tested. This prototype does not apply system changes on its own.",
+        "Planned sections stay disabled until their controls are implemented and tested.",
     ));
     note.add_css_class("ready-note");
     note.set_halign(gtk::Align::Start);
@@ -222,14 +221,14 @@ fn build_ui(app: &Application) {
             card_copy.set_text(section.description);
             open_kde.set_sensitive(section.delegates_to_kde);
             open_kde.set_label(if section.delegates_to_kde {
-                "Open KDE System Settings"
+                "Open System Settings"
             } else {
-                "Coming soon"
+                "Not available yet"
             });
             status.set_text(if section.delegates_to_kde {
-                "This section delegates detailed device/system controls to KDE and the native Linux services."
+                "Open KDE System Settings for this area."
             } else {
-                "This Ready OS section is not implemented yet. No controls are simulated."
+                "This section is not implemented yet."
             });
         });
     }
