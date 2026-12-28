@@ -281,7 +281,9 @@ fn save_note(path: &Path, contents: &str) -> Result<(), String> {
 
     if let Err(error) = write_result {
         let _ = fs::remove_file(&temporary_path);
-        return Err(format!("Save failed before replacing the original file: {error}"));
+        return Err(format!(
+            "Save failed before replacing the original file: {error}"
+        ));
     }
 
     if let Err(error) = fs::rename(&temporary_path, path) {
@@ -298,10 +300,7 @@ mod tests {
     use std::{fs, path::PathBuf};
 
     fn test_path(name: &str) -> PathBuf {
-        std::env::temp_dir().join(format!(
-            "ready-notes-{}-{name}.md",
-            std::process::id()
-        ))
+        std::env::temp_dir().join(format!("ready-notes-{}-{name}.md", std::process::id()))
     }
 
     #[test]
