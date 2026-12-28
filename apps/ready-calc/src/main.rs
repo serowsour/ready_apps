@@ -1,7 +1,10 @@
 use gtk::prelude::*;
 use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Entry, Grid, Label, Orientation};
 use readyos_ui::install_styles;
-use std::{cell::{Cell, RefCell}, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 const APP_ID: &str = "org.readyos.calc";
 
@@ -213,10 +216,7 @@ fn toggle_last_operand_sign(expression: &str) -> String {
         let Some(opening) = opening else {
             return expression.to_owned();
         };
-        if opening > 0
-            && characters[opening - 1] == '-'
-            && is_unary_minus(&characters, opening - 1)
-        {
+        if opening > 0 && characters[opening - 1] == '-' && is_unary_minus(&characters, opening - 1) {
             let mut result = characters;
             result.remove(opening - 1);
             return result.into_iter().collect();
@@ -229,16 +229,11 @@ fn toggle_last_operand_sign(expression: &str) -> String {
 
     if last.is_ascii_digit() || last == '.' {
         let mut start = characters.len() - 1;
-        while start > 0
-            && (characters[start - 1].is_ascii_digit() || characters[start - 1] == '.')
-        {
+        while start > 0 && (characters[start - 1].is_ascii_digit() || characters[start - 1] == '.') {
             start -= 1;
         }
 
-        if start > 0
-            && characters[start - 1] == '-'
-            && is_unary_minus(&characters, start - 1)
-        {
+        if start > 0 && characters[start - 1] == '-' && is_unary_minus(&characters, start - 1) {
             let mut result = characters;
             result.remove(start - 1);
             return result.into_iter().collect();
