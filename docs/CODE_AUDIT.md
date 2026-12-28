@@ -53,7 +53,7 @@ The full workspace CI run 24 (ID `52389085939`) passed formatting, catalog valid
 
 - **Source fix prepared:** PR #6 (`7fb661f2e67b043415b10a1d5ee543222392675b`) moves the MIME type list into shared production/test code, rejects non-local/non-regular file selections, imposes a 64 MiB compressed-file limit and reports GDK decode errors while retaining the previous preview.
 - Original implementation CI run 38 (ID `52391136706`) passed all six workspace stages: formatting, catalog, desktop entries, unit tests, compilation and Clippy.
-- A mainline-based PR #6 was created after the other app fixes merged so Gallery's changes can be integrated without relying on an outdated PR base. Its current CI run 42 must complete before merge; do not call the Gallery fix merged until then.
+- **Merged:** PR #6 head `7fb661f2e67b043415b10a1d5ee543222392675b`, merge commit `119ba1788bda1269b1d1fa436f425f48e1323729`. Mainline CI run 42 (ID `52391735450`) passed formatting, catalog, desktop entries, tests, workspace compilation and Clippy.
 - The implementation remains a single-image preview. Folder navigation, zoom, rotate, next/previous, EXIF orientation, save/export and protection against decompression bombs via image-dimension limits are not implemented.
 - Required work: run the current PR head through CI, then add decoded-dimension limits and runtime tests for malformed/large images.
 
