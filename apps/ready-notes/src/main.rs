@@ -1,9 +1,9 @@
 use gtk::prelude::*;
-use readyos_ui::install_styles;
 use gtk::{
-    Application, ApplicationWindow, Box as GtkBox, Button, FileChooserAction,
-    FileChooserNative, Label, Orientation, ScrolledWindow, TextBuffer, TextView,
+    Application, ApplicationWindow, Box as GtkBox, Button, FileChooserAction, FileChooserNative,
+    Label, Orientation, ScrolledWindow, TextBuffer, TextView,
 };
+use readyos_ui::install_styles;
 use std::{fs, path::PathBuf};
 
 const APP_ID: &str = "org.readyos.notes";
@@ -134,11 +134,7 @@ fn build_ui(app: &Application) {
                 if response == gtk::ResponseType::Accept {
                     if let Some(file) = chooser.file() {
                         if let Some(path) = file.path() {
-                            let text = buffer.text(
-                                &buffer.start_iter(),
-                                &buffer.end_iter(),
-                                true,
-                            );
+                            let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true);
                             match fs::write(&path, text.as_str()) {
                                 Ok(()) => status.set_text(&format!("Saved {}", path.display())),
                                 Err(error) => status.set_text(&format!("Save failed: {error}")),
