@@ -148,14 +148,12 @@ fn build_ui(app: &Application) {
         }
     });
 
+    let now = Local::now();
+    time.set_text(&now.format("%H:%M:%S").to_string());
+    date.set_text(&now.format("%A, %d %B %Y").to_string());
+
     let time_label = time.clone();
     let date_label = date.clone();
-    let update_clock = move || {
-        let now = Local::now();
-        time_label.set_text(&now.format("%H:%M:%S").to_string());
-        date_label.set_text(&now.format("%A, %d %B %Y").to_string());
-    };
-    update_clock();
     glib::timeout_add_seconds_local(1, move || {
         let now = Local::now();
         time_label.set_text(&now.format("%H:%M:%S").to_string());
