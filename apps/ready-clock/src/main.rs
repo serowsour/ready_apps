@@ -1,10 +1,8 @@
 use chrono::Local;
 use gtk::glib;
-use readyos_ui::install_styles;
 use gtk::prelude::*;
-use gtk::{
-    Application, ApplicationWindow, Box as GtkBox, Button, Label, Orientation,
-};
+use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Label, Orientation};
+use readyos_ui::install_styles;
 use std::{
     cell::RefCell,
     rc::Rc,
@@ -21,7 +19,11 @@ struct Stopwatch {
 
 impl Stopwatch {
     fn elapsed(&self) -> Duration {
-        self.accumulated + self.started_at.map(|value| value.elapsed()).unwrap_or_default()
+        self.accumulated
+            + self
+                .started_at
+                .map(|value| value.elapsed())
+                .unwrap_or_default()
     }
 
     fn toggle(&mut self) {
@@ -103,7 +105,11 @@ fn build_ui(app: &Application) {
         move |_| {
             let mut stopwatch = state.borrow_mut();
             stopwatch.toggle();
-            button.set_label(if stopwatch.is_running() { "Pause" } else { "Resume" });
+            button.set_label(if stopwatch.is_running() {
+                "Pause"
+            } else {
+                "Resume"
+            });
         }
     });
 
@@ -156,10 +162,7 @@ mod tests {
 
     #[test]
     fn stopwatch_formats_minutes_seconds_and_tenths() {
-        assert_eq!(
-            format_stopwatch(Duration::from_millis(125_500)),
-            "02:05.5"
-        );
+        assert_eq!(format_stopwatch(Duration::from_millis(125_500)), "02:05.5");
     }
 
     #[test]
