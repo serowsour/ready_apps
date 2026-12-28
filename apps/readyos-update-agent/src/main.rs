@@ -211,17 +211,15 @@ fn current_epoch_seconds() -> u64 {
 }
 
 fn package_snapshot_changed(state: &StoredState, packages: &[String]) -> bool {
-    !packages.is_empty() && state.last_pending_packages != packages
+    !packages.is_empty() && state.last_pending_packages.as_slice() != packages
 }
 
 async fn known_unmetered_connection() -> bool {
-    let output = timeout(
-        NETWORK_COMMAND_TIMEOUT,
-        Command::new("nmcli")
-            .args(["-g", "GENERAL.METERED", "device", "show"])
-            .output(),
-    )
-    .await;
+    let mut command = Command::new("nmcli");
+    command
+        .kill_on_drop(true)
+        .args(["-g", "GENERAL.METERED", "device", "show"]);
+    let output = timeout(NETWORK_COMMAND_TIMEOUT, command.output()).await;
 
     let Ok(Ok(output)) = output else {
         return false;
@@ -245,12 +243,9 @@ async fn run_check(manual: bool) -> CheckOutcome {
         return CheckOutcome::SkippedMetered;
     }
 
-    match timeout(
-        CHECK_COMMAND_TIMEOUT,
-        Command::new("checkupdates").arg("--nocolor").output(),
-    )
-    .await
-    {
+    let mut command = Command::new("checkupdates");
+    command.kill_on_drop(true).arg("--nocolor");
+    match timeout(CHECK_COMMAND_TIMEOUT, command.output()).await {
         Ok(Ok(output)) => parse_checkupdates(
             output.status.code(),
             &String::from_utf8_lossy(&output.stdout),
@@ -270,18 +265,15 @@ async fn show_notification(count: usize) {
         "{count} package update(s) are available. Dismissing this notification will not clear the Ready OS tray indicator."
     );
 
-    match timeout(
-        NOTIFICATION_TIMEOUT,
-        Command::new("notify-send")
-            .arg("--app-name=Ready OS")
-            .arg("--icon=readyos-update-center")
-            .arg("--expire-time=12000")
-            .arg("Ready OS updates available")
-            .arg(message)
-            .status(),
-    )
-    .await
-    {
+    let mut command = Command::new("notify-send");
+    command
+        .kill_on_drop(true)
+        .arg("--app-name=Ready OS")
+        .arg("--icon=readyos-update-center")
+        .arg("--expire-time=12000")
+        .arg("Ready OS updates available")
+        .arg(message);
+    match timeout(NOTIFICATION_TIMEOUT, command.status()).await {
         Ok(Ok(status)) if status.success() => {}
         Ok(Ok(status)) => eprintln!("Ready OS Update Agent: notify-send returned {status}"),
         Ok(Err(error)) => eprintln!("Ready OS Update Agent: could not send notification: {error}"),
