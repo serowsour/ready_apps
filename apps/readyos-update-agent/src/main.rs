@@ -288,7 +288,7 @@ fn open_full_upgrade_terminal(completion_tx: mpsc::UnboundedSender<TrayAction>) 
     // are implemented. sudo prompts in the terminal; this process never
     // collects, stores or pipes a password.
     match Command::new("konsole")
-        .args(["-e", "sudo", "pacman", "-Syu"])
+        .args(["--separate", "-e", "sudo", "pacman", "-Syu"])
         .spawn()
     {
         Ok(mut child) => {
