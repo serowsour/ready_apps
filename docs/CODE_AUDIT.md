@@ -78,6 +78,7 @@ The full workspace CI run 24 (ID `52389085939`) passed formatting, catalog valid
 - The agent remains an Arch package update prototype only. It invokes `checkupdates` from `pacman-contrib`, which is not yet included in the live package profile; the agent itself is not packaged or installed in the ISO.
 - It does not check Ready OS signed release manifests, minimum OS/app API constraints or major/minor release channels. No signed Ready OS package repository or UI transaction controller exists.
 - It offers the user a full `sudo pacman -Syu` terminal action; it does not collect, store or pipe passwords. It does not silently install updates.
+- **Process-lifetime fix merged:** PR #7 head `eeaa3f3085d06cb7533efa873b820a74e0bf1de8`, merge commit `43dbc9c95b36b58c6b1225775d6a8fe0f34b863e`, adds Konsole's documented `--separate` option so the child process being awaited is a dedicated Konsole instance. Full CI run 46 (ID `52392944469`) passed formatting, catalog, desktop entries, tests, workspace compilation and Clippy.
 - Required work: create and test the Arch package recipe and autostart/systemd integration; include required dependencies only after validation; add signed Ready OS release metadata and signature verification separately; connect the user-visible workflow to the future Ready CLI and recovery design.
 
 ## Shared UI — `crates/readyos-ui`
@@ -92,8 +93,8 @@ The full workspace CI run 24 (ID `52389085939`) passed formatting, catalog valid
 
 The workflow `.github/workflows/apps-ci.yml` runs formatting, catalog/desktop-entry validation, unit tests, compilation and Clippy.
 - Run 20 (ID `52387846292`) was a historical formatting-only failure; later corrections were checked by run 24.
-- Calculator PR #2 head run 30, Notes PR #1 head run 31, Clock PR #3 head run 35, Gallery original PR #4 run 38, and Update Agent PR #5 run 40 passed all six workspace stages, including compilation and Clippy.
-- Calculator, Notes, Clock and Update Agent changes are merged. Gallery's mainline-based PR #6 uses head `7fb661f2e67b043415b10a1d5ee543222392675b`; run 42 is the required final verification before merge.
+- Calculator PR #2 head run 30, Notes PR #1 head run 31, Clock PR #3 head run 35, Gallery original PR #4 run 38, Update Agent PR #5 run 40, Gallery mainline PR #6 run 42, and Update Agent Konsole PR #7 run 46 passed all six workspace stages, including compilation and Clippy.
+- Calculator, Notes, Clock, Gallery and Update Agent changes are merged.
 - No local Rust compiler, Cargo, GTK 4 development files, QEMU or KVM device were available in the audit environment. No local compile, UI launch or screenshot is claimed.
 
 ## Release gate
