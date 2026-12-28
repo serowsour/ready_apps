@@ -99,42 +99,65 @@ fn build_ui(app: &Application) {
 
     let state = Rc::new(RefCell::new(Stopwatch::default()));
 
+    let stopwatch_timer: Rc<RefCell<Option<glib::SourceId>>> = Rc::new(RefCell::new(None));
+
     start_button.connect_clicked({
         let state = Rc::clone(&state);
+        let timer = Rc::clone(&stopwatch_timer);
         let button = start_button.clone();
+        let label = stopwatch_label.clone();
         move |_| {
-            let mut stopwatch = state.borrow_mut();
-            stopwatch.toggle();
-            button.set_label(if stopwatch.is_running() {
-                "Pause"
-            } else {
-                "Resume"
-            });
+            let running = {
+                let mut stopwatch = state.borrow_mut();
+                stopwatch.toggle();
+                stopwatch.is_running()
+            };
+
+            button.set_label(if running { "Pause" } else { "Resume" });
+
+            if running && timer.borrow().is_none() {
+                let state_for_timer = Rc::clone(&state);
+                let label_for_timer = label.clone();
+                let source = glib::timeout_add_local(Duration::from_millis(100), move || {
+                    let elapsed = state_for_timer.borrow().elapsed();
+                    label_for_timer.set_text(&format_stopwatch(elapsed));
+                    glib::ControlFlow::Continue
+                });
+                *timer.borrow_mut() = Some(source);
+            } else if !running {
+                if let Some(source) = timer.borrow_mut().take() {
+                    source.remove();
+                }
+                label.set_text(&format_stopwatch(state.borrow().elapsed()));
+            }
         }
     });
 
     reset_button.connect_clicked({
         let state = Rc::clone(&state);
+        let timer = Rc::clone(&stopwatch_timer);
         let label = stopwatch_label.clone();
         let button = start_button.clone();
         move |_| {
+            if let Some(source) = timer.borrow_mut().take() {
+                source.remove();
+            }
             state.borrow_mut().reset();
             label.set_text("00:00.0");
             button.set_label("Start");
         }
     });
 
+    let now = Local::now();
+    time.set_text(&now.format("%H:%M:%S").to_string());
+    date.set_text(&now.format("%A, %d %B %Y").to_string());
+
     let time_label = time.clone();
     let date_label = date.clone();
-    let stopwatch_label_for_timer = stopwatch_label.clone();
-    let state_for_timer = Rc::clone(&state);
-    glib::timeout_add_local(Duration::from_millis(100), move || {
+    glib::timeout_add_seconds_local(1, move || {
         let now = Local::now();
         time_label.set_text(&now.format("%H:%M:%S").to_string());
         date_label.set_text(&now.format("%A, %d %B %Y").to_string());
-
-        let elapsed = state_for_timer.borrow().elapsed();
-        stopwatch_label_for_timer.set_text(&format_stopwatch(elapsed));
         glib::ControlFlow::Continue
     });
 
@@ -168,5 +191,19 @@ mod tests {
     #[test]
     fn stopwatch_starts_at_zero() {
         assert_eq!(format_stopwatch(Duration::ZERO), "00:00.0");
+    }
+
+    #[test]
+    fn paused_stopwatch_keeps_its_elapsed_duration() {
+        let mut stopwatch = super::Stopwatch::default();
+        stopwatch.toggle();
+        std::thread::sleep(Duration::from_millis(15));
+        stopwatch.toggle();
+
+        let paused_elapsed = stopwatch.elapsed();
+        assert!(!stopwatch.is_running());
+
+        std::thread::sleep(Duration::from_millis(15));
+        assert_eq!(stopwatch.elapsed(), paused_elapsed);
     }
 }
