@@ -8,7 +8,7 @@ use std::{
     cell::Cell,
     fs::{self, File, OpenOptions},
     io::{Read, Write},
-    path::{Path, PathBuf},
+    path::Path,
     rc::Rc,
     sync::atomic::{AtomicU64, Ordering},
 };
@@ -93,9 +93,10 @@ fn build_ui(app: &Application) {
             let buffer = buffer.clone();
             let dirty = Rc::clone(&dirty);
             let status = status.clone();
+            let dirty_for_action = Rc::clone(&dirty);
             confirm_discard(&window, &dirty, move || {
                 buffer.set_text("");
-                dirty.set(false);
+                dirty_for_action.set(false);
                 status.set_text("New note — not saved");
             });
         }
@@ -111,8 +112,15 @@ fn build_ui(app: &Application) {
             let buffer = buffer.clone();
             let dirty = Rc::clone(&dirty);
             let status = status.clone();
+            let window_for_action = window.clone();
+            let dirty_for_action = Rc::clone(&dirty);
             confirm_discard(&window, &dirty, move || {
-                open_note_dialog(&window, &buffer, &status, &dirty);
+                open_note_dialog(
+                    &window_for_action,
+                    &buffer,
+                    &status,
+                    &dirty_for_action,
+                );
             });
         }
     });
