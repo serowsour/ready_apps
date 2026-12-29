@@ -1,3 +1,4 @@
+use readyos_ui::{install_styles, tr};
 use gtk::glib;
 use gtk::prelude::*;
 use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Label, Orientation};
@@ -32,6 +33,7 @@ fn main() {
 }
 
 fn build_ui(app: &Application) {
+    install_styles();
     let root = GtkBox::new(Orientation::Vertical, 12);
     root.set_margin_top(20);
     root.set_margin_bottom(20);
@@ -44,7 +46,7 @@ fn build_ui(app: &Application) {
     root.append(&title);
 
     let description = Label::new(Some(
-        "Scegli cosa acquisire. Spectacle si occuperà della cattura e della modifica.",
+        "Choose what to capture. Spectacle handles capture and editing.",
     ));
     description.set_wrap(true);
     description.set_halign(gtk::Align::Start);
@@ -66,8 +68,8 @@ fn build_ui(app: &Application) {
 
     for (label, mode) in [
         ("Schermo intero", CaptureMode::Fullscreen),
-        ("Finestra attiva", CaptureMode::ActiveWindow),
-        ("Seleziona un'area", CaptureMode::Region),
+        ("Active window", CaptureMode::ActiveWindow),
+        ("Select an area", CaptureMode::Region),
     ] {
         let button = Button::with_label(label);
         button.set_halign(gtk::Align::Fill);
@@ -89,11 +91,11 @@ fn start_capture(window: &ApplicationWindow, status: &Label, mode: CaptureMode) 
     let child = match Command::new("spectacle").arg(mode.argument()).spawn() {
         Ok(child) => child,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            status.set_text("Spectacle non è installato.");
+            status.set_text("Spectacle is not installed.");
             return;
         }
         Err(error) => {
-            status.set_text(&format!("Impossibile avviare Spectacle: {error}"));
+            status.set_text(&format!("Could not start Spectacle: {error}"));
             return;
         }
     };
@@ -125,7 +127,7 @@ fn start_capture(window: &ApplicationWindow, status: &Label, mode: CaptureMode) 
             status_label.set_text(
                 error_message
                     .as_deref()
-                    .unwrap_or("Acquisizione terminata."),
+                    .unwrap_or("Capture finished."),
             );
             glib::ControlFlow::Break
         } else {
