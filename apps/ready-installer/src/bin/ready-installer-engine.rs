@@ -47,6 +47,8 @@ fn run() -> Result<(), String> {
         .find(|device| device.path == request.expected_layout.device)
         .ok_or_else(|| "Il disco selezionato non è più presente.".to_owned())?;
 
+    require_block_device(&device.path)?;
+
     if device.hosts_current_system || device.removable || device.read_only {
         return Err("Il disco è diventato il disco del sistema live, rimovibile o in sola lettura.".to_owned());
     }
@@ -359,15 +361,22 @@ fn create_partitions(plan: &ReadyOsInstallPlan) -> Result<(), String> {
     run_checked("partprobe", &[plan.device.clone()])?;
     run_checked("udevadm", &["settle".to_owned()])?;
 
-    if !Path::new(&plan.root.path).exists() {
-        return Err("La nuova partizione Ready OS non è comparsa nel sistema.".to_owned());
-    }
-    if let Some(esp) = &plan.create_esp
-        && !Path::new(&esp.path).exists()
-    {
-        return Err("La nuova partizione EFI non è comparsa nel sistema.".to_owned());
+    require_block_device(&plan.root.path)
+        .map_err(|_| "La nuova partizione Ready OS non è comparsa come dispositivo a blocchi.".to_owned())?;
+    if let Some(esp) = &plan.create_esp {
+        require_block_device(&esp.path)
+            .map_err(|_| "La nuova partizione EFI non è comparsa come dispositivo a blocchi.".to_owned())?;
     }
 
+    Ok(())
+}
+
+fn require_block_device(path: &str) -> Result<(), String> {
+    let metadata = fs::metadata(path)
+        .map_err(|error| format!("Dispositivo non disponibile {path}: {error}"))?;
+    if !metadata.file_type().is_block_device() {
+        return Err(format!("{path} non è un dispositivo a blocchi."));
+    }
     Ok(())
 }
 
@@ -381,14 +390,15 @@ fn run_with_secret(program: &str, args: &[&str], secret: &str) -> Result<String,
         .map_err(|error| format!("Impossibile avviare {program}: {error}"))?;
 
     {
-        let stdin = child
+        let mut stdin = child
             .stdin
-            .as_mut()
+            .take()
             .ok_or_else(|| format!("Input privato non disponibile per {program}."))?;
         stdin
             .write_all(secret.as_bytes())
             .and_then(|_| stdin.write_all(b"\n"))
             .map_err(|error| format!("Impossibile inviare la chiave a {program}: {error}"))?;
+        drop(stdin);
     }
 
     let output = child
@@ -418,11 +428,15 @@ fn hash_password(password: &str) -> Result<String, String> {
         .map_err(|error| format!("Impossibile avviare il generatore hash: {error}"))?;
 
     {
-        let stdin = child.stdin.as_mut().ok_or_else(|| "Input hash non disponibile.".to_owned())?;
+        let mut stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| "Input hash non disponibile.".to_owned())?;
         stdin
             .write_all(password.as_bytes())
             .and_then(|_| stdin.write_all(b"\n"))
             .map_err(|error| format!("Impossibile creare l'hash della password: {error}"))?;
+        drop(stdin);
     }
 
     let output = child
