@@ -108,7 +108,9 @@ fn build_ui(app: &Application) {
     title.add_css_class("ready-title");
     title.set_halign(gtk::Align::Start);
 
-    let subtitle = Label::new(Some(tr("System preferences and Ready OS controls.").as_ref()));
+    let subtitle = Label::new(Some(
+        tr("System preferences and Ready OS controls.").as_ref(),
+    ));
     subtitle.add_css_class("ready-muted");
     subtitle.set_halign(gtk::Align::Start);
 
@@ -169,9 +171,10 @@ fn build_ui(app: &Application) {
     let status_for_button = status.clone();
     open_kde.connect_clicked(move |_| match Command::new("systemsettings").spawn() {
         Ok(_) => status_for_button.set_text(tr("System Settings opened.").as_ref()),
-        Err(error) => {
-            status_for_button.set_text(&format!("{}: {error}", tr("Could not open System Settings")))
-        }
+        Err(error) => status_for_button.set_text(&format!(
+            "{}: {error}",
+            tr("Could not open System Settings")
+        )),
     });
 
     card.append(&card_title);
@@ -180,7 +183,8 @@ fn build_ui(app: &Application) {
     card.append(&status);
 
     let note = Label::new(Some(
-        tr("Planned sections stay disabled until their controls are implemented and tested.").as_ref(),
+        tr("Planned sections stay disabled until their controls are implemented and tested.")
+            .as_ref(),
     ));
     note.add_css_class("ready-note");
     note.set_halign(gtk::Align::Start);
