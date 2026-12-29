@@ -1,6 +1,11 @@
 [workspace]
 members = [
   "crates/readyos-ui",
+  "crates/readyos-system",
+  "crates/ready-installer-core",
+  "apps/ready-cli",
+  "apps/ready-optimizer",
+  "apps/ready-installer",
   "apps/ready-settings",
   "apps/ready-calc",
   "apps/ready-gallery",
