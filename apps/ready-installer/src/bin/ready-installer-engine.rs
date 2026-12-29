@@ -122,16 +122,32 @@ fn parse_request_argument() -> Result<PathBuf, String> {
         .next()
         .ok_or_else(|| "Percorso della richiesta mancante.".to_owned())?;
     if flag != "--request" || args.next().is_some() {
-        return Err("Uso: ready-installer-engine --request /tmp/readyos-install-….json".to_owned());
+        return Err("Usage: ready-installer-engine --request /run/user/UID/readyos-install-….json".to_owned());
     }
     Ok(PathBuf::from(path))
 }
 
 fn read_secure_request(path: &Path) -> Result<InstallRequest, String> {
-    let canonical_parent = path.parent().and_then(Path::to_str).unwrap_or("");
-    if canonical_parent != "/tmp" {
-        return Err("La richiesta deve trovarsi nella directory temporanea locale.".to_owned());
+    let requester = env::var("PKEXEC_UID")
+        .map_err(|_| {
+            "PolicyKit did not provide the user who requested the installation.".to_owned()
+        })?
+        .parse::<u32>()
+        .map_err(|_| "Invalid PolicyKit user identifier.".to_owned())?;
+
+    let expected_runtime_dir = PathBuf::from(format!("/run/user/{requester}"));
+    if path.parent() != Some(expected_runtime_dir.as_path()) {
+        return Err("The request must be stored in the requesting user's private runtime directory.".to_owned());
     }
+    let runtime_metadata = fs::symlink_metadata(&expected_runtime_dir)
+        .map_err(|error| format!("Could not inspect the user's runtime directory: {error}"))?;
+    if !runtime_metadata.file_type().is_dir()
+        || runtime_metadata.uid() != requester
+        || runtime_metadata.mode() & 0o077 != 0
+    {
+        return Err("The user's runtime directory is not private or has invalid ownership.".to_owned());
+    }
+
     let file_name = path
         .file_name()
         .and_then(|value| value.to_str())
@@ -154,23 +170,21 @@ fn read_secure_request(path: &Path) -> Result<InstallRequest, String> {
         return Err("File di richiesta non valido.".to_owned());
     }
 
-    let mode = metadata.permissions().mode() & 0o777;
+    let mode = metadata.mode() & 0o777;
     if mode & 0o077 != 0 {
         return Err("Il file di richiesta contiene dati privati ma non è protetto.".to_owned());
     }
 
-    let requester = env::var("PKEXEC_UID")
-        .map_err(|_| {
-            "PolicyKit non ha indicato l'utente che ha richiesto l'installazione.".to_owned()
-        })?
-        .parse::<u32>()
-        .map_err(|_| "Identificativo utente PolicyKit non valido.".to_owned())?;
-
     if metadata.uid() != requester {
         return Err(
-            "Il file di richiesta non appartiene all'utente che ha avviato l'installer.".to_owned(),
+            "The install request is not owned by the user who launched the installer.".to_owned(),
         );
     }
+
+    // Unlink the secret-bearing request immediately. The open descriptor
+    // remains readable, and even a later parse error leaves no pathname behind.
+    fs::remove_file(path)
+        .map_err(|error| format!("Could not remove the private request file: {error}"))?;
 
     let mut text = Zeroizing::new(String::new());
     file.take(128 * 1024 + 1)
