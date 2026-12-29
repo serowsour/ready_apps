@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ready Recorder
+Comment=Registra audio dal dispositivo di ingresso predefinito
+Exec=ready-recorder
+Icon=audio-input-microphone
+Terminal=false
+Categories=AudioVideo;Audio;
+StartupNotify=true
