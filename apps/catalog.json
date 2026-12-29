@@ -93,19 +93,10 @@
       "package": "ready-capture"
     },
     {
-      "id": "ready-capture",
-      "name": "Ready Capture",
-      "version": "0.1.0",
-      "status": "prototype",
-      "minimum_os_version": "0.1.0",
-      "minimum_app_api_version": "0.1.0",
-      "package": "ready-capture"
-    },
-    {
       "id": "ready-recorder",
       "name": "Ready Recorder",
       "version": "0.1.0",
-      "status": "planned",
+      "status": "prototype",
       "minimum_os_version": "0.1.0",
       "minimum_app_api_version": "0.1.0",
       "package": "ready-recorder"
@@ -159,7 +150,7 @@
       "id": "ready-chess",
       "name": "Ready Chess",
       "version": "0.1.0",
-      "status": "planned",
+      "status": "prototype",
       "minimum_os_version": "0.1.0",
       "minimum_app_api_version": "0.1.0",
       "package": "ready-chess"
@@ -212,7 +203,7 @@
       "id": "ready-app-store",
       "name": "Ready App Store",
       "version": "0.1.0",
-      "status": "planned",
+      "status": "prototype",
       "minimum_os_version": "0.1.0",
       "minimum_app_api_version": "0.1.0",
       "package": "ready-app-store"
@@ -221,7 +212,7 @@
       "id": "ready-gaming-zone",
       "name": "Ready Gaming Zone",
       "version": "0.1.0",
-      "status": "planned",
+      "status": "prototype",
       "minimum_os_version": "0.1.0",
       "minimum_app_api_version": "0.1.0",
       "package": "ready-gaming-zone"
