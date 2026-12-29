@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "app_id": "ready-camera",
+  "app_version": "0.1.0",
+  "package": "ready-camera",
+  "package_version": "0.1.0-1",
+  "status": "source-only",
+  "source_path": "apps/ready-camera",
+  "artifact": null,
+  "checksum": null,
+  "signature": null,
+  "build_status": "not-built",
+  "installable": false
+}

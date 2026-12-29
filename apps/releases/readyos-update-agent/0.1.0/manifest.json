@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "app_id": "readyos-update-agent",
+  "app_version": "0.1.0",
+  "package": "readyos-update-agent",
+  "package_version": "0.1.0-1",
+  "status": "source-only",
+  "source_path": "apps/readyos-update-agent",
+  "artifact": null,
+  "checksum": null,
+  "signature": null,
+  "build_status": "not-built",
+  "installable": false
+}
