@@ -138,18 +138,24 @@ fn node_belongs_to_disk(
     node: &str,
     disk_name: &str,
     parent_by_name: &std::collections::BTreeMap<String, String>,
+    physical_disk_names: &std::collections::BTreeSet<String>,
 ) -> bool {
     let mut cursor = Some(node);
     let mut visited = std::collections::BTreeSet::new();
 
     for _ in 0..64 {
         let Some(name) = cursor else {
-            return false;
+            // An unresolved block-device chain must not be considered safe.
+            return true;
         };
         if name == disk_name {
             return true;
         }
+        if physical_disk_names.contains(name) {
+            return false;
+        }
         if !visited.insert(name.to_owned()) {
+            // Cyclic topology is ambiguous; protect the candidate disk.
             return true;
         }
         cursor = parent_by_name.get(name).map(String::as_str);
@@ -185,6 +191,11 @@ pub fn inspect_devices() -> Result<Vec<DeviceSummary>, PlanError> {
         .collect::<Option<Vec<_>>>()
         .ok_or_else(|| PlanError("lsblk returned malformed key/value output.".to_owned()))?;
 
+    let physical_disk_names: std::collections::BTreeSet<String> = rows
+        .iter()
+        .filter(|row| row.get("TYPE").is_some_and(|kind| kind == "disk"))
+        .filter_map(|row| row.get("NAME").cloned())
+        .collect();
     let mut parent_by_name = std::collections::BTreeMap::new();
     let mut current_mount_nodes = std::collections::BTreeSet::new();
 
@@ -204,9 +215,14 @@ pub fn inspect_devices() -> Result<Vec<DeviceSummary>, PlanError> {
     }
 
     let is_current_system_disk = |disk_name: &str| {
-        current_mount_nodes
-            .iter()
-            .any(|mount_node| node_belongs_to_disk(mount_node, disk_name, &parent_by_name))
+        current_mount_nodes.iter().any(|mount_node| {
+            node_belongs_to_disk(
+                mount_node,
+                disk_name,
+                &parent_by_name,
+                &physical_disk_names,
+            )
+        })
     };
 
     let mut devices = Vec::new();
@@ -615,13 +631,34 @@ mod tests {
             ("cryptroot".to_owned(), "nvme0n1p2".to_owned()),
             ("root".to_owned(), "cryptroot".to_owned()),
         ]);
-        assert!(super::node_belongs_to_disk("root", "nvme0n1", &parents));
+        let physical = std::collections::BTreeSet::from([
+            "nvme0n1".to_owned(),
+            "sdb".to_owned(),
+        ]);
+        assert!(super::node_belongs_to_disk(
+            "root",
+            "nvme0n1",
+            &parents,
+            &physical
+        ));
         assert!(super::node_belongs_to_disk(
             "cryptroot",
             "nvme0n1",
-            &parents
+            &parents,
+            &physical
         ));
-        assert!(!super::node_belongs_to_disk("root", "sdb", &parents));
+        assert!(!super::node_belongs_to_disk(
+            "root",
+            "sdb",
+            &parents,
+            &physical
+        ));
+        assert!(super::node_belongs_to_disk(
+            "unresolved-mapper",
+            "sdb",
+            &parents,
+            &physical
+        ));
     }
 
     #[test]
