@@ -631,7 +631,10 @@ mod tests {
             "root", "nvme0n1", &parents, &physical
         ));
         assert!(super::node_belongs_to_disk(
-            "cryptroot", "nvme0n1", &parents, &physical
+            "cryptroot",
+            "nvme0n1",
+            &parents,
+            &physical
         ));
         assert!(!super::node_belongs_to_disk(
             "root", "sdb", &parents, &physical
