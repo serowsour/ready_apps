@@ -125,13 +125,9 @@ pub fn recommendations(snapshot: &SystemSnapshot) -> Vec<String> {
 
     match snapshot.load_average {
         Some(load) if load[0] > 4.0 => {
-            advice.push(
-                "Recent system load is high. Review which tasks are active."
-                    .to_owned(),
-            );
+            advice.push("Recent system load is high. Review which tasks are active.".to_owned());
         }
-        Some(_) => advice
-            .push("Average system load is not elevated in this snapshot.".to_owned()),
+        Some(_) => advice.push("Average system load is not elevated in this snapshot.".to_owned()),
         None => advice.push("Average system load is unavailable.".to_owned()),
     }
 
