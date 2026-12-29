@@ -1,5 +1,6 @@
 use gtk::glib;
 use gtk::prelude::*;
+use readyos_ui::{install_styles, tr};
 use gtk::{
     Application, ApplicationWindow, Box as GtkBox, Button, FileChooserAction, FileChooserNative,
     Label, Orientation,
@@ -44,9 +45,9 @@ fn start_recording(path: &Path) -> Result<Child, String> {
         .spawn()
         .map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
-                "PipeWire pw-record non è installato.".to_owned()
+                "PipeWire's pw-record command is not installed.".to_owned()
             } else {
-                format!("Impossibile avviare la registrazione: {error}")
+                format!("Could not start recording: {error}")
             }
         })
 }
@@ -57,47 +58,48 @@ fn request_stop(state: &Rc<RefCell<RecorderState>>, status: &Label) {
         return;
     };
     let Ok(pid) = i32::try_from(child.id()) else {
-        status.set_text("PID del registratore non valido.");
+        status.set_text(tr("Invalid recorder process ID.").as_ref());
         return;
     };
 
     match kill(Pid::from_raw(pid), Signal::SIGINT) {
         Ok(()) => {
-            status.set_text("Chiusura del file audio…");
+            status.set_text(tr("Chiusura del file audio…").as_ref());
         }
         Err(error) => {
-            status.set_text(&format!("Impossibile fermare il registratore: {error}"));
+            status.set_text(&format!("Could not stop the recorder: {error}"));
         }
     }
 }
 
 fn build_ui(app: &Application) {
+    install_styles();
     let root = GtkBox::new(Orientation::Vertical, 12);
     root.set_margin_top(20);
     root.set_margin_bottom(20);
     root.set_margin_start(20);
     root.set_margin_end(20);
 
-    let title = Label::new(Some("Ready Recorder"));
+    let title = Label::new(Some(tr("Ready Recorder").as_ref()));
     title.add_css_class("title-2");
     title.set_halign(gtk::Align::Start);
     root.append(&title);
 
     let description = Label::new(Some(
-        "Registra l'ingresso audio predefinito tramite PipeWire. La registrazione parte solo dopo aver premuto Registra e scelto il file.",
+        "Record the default audio input through PipeWire. Recording starts only after you press Record and choose a file.",
     ));
     description.set_wrap(true);
     description.set_halign(gtk::Align::Start);
     description.add_css_class("dim-label");
     root.append(&description);
 
-    let status = Label::new(Some("Pronto · nessuna registrazione attiva"));
+    let status = Label::new(Some(tr("Ready · no active recording").as_ref()));
     status.set_halign(gtk::Align::Start);
     root.append(&status);
 
     let actions = GtkBox::new(Orientation::Horizontal, 8);
-    let record = Button::with_label("Registra…");
-    let stop = Button::with_label("Ferma");
+    let record = Button::with_label(tr("Record…").as_ref());
+    let stop = Button::with_label(tr("Ferma").as_ref());
     stop.set_sensitive(false);
     actions.append(&record);
     actions.append(&stop);
@@ -125,13 +127,13 @@ fn build_ui(app: &Application) {
             }
 
             let dialog = FileChooserNative::new(
-                Some("Salva registrazione"),
+                Some(tr("Save recording").as_ref()),
                 Some(&parent),
                 FileChooserAction::Save,
-                Some("Registra"),
-                Some("Annulla"),
+                Some(tr("Record").as_ref()),
+                Some(tr("Cancel").as_ref()),
             );
-            dialog.set_current_name("Registrazione.wav");
+            dialog.set_current_name("Recordzione.wav");
 
             let state = Rc::clone(&state);
             let status = status.clone();
@@ -149,7 +151,7 @@ fn build_ui(app: &Application) {
                                 recorder.child = Some(child);
                                 recorder.output_path = Some(actual_path.clone());
                                 status.set_text(&format!(
-                                    "● Registrazione attiva · {}",
+                                    "● Recordzione attiva · {}",
                                     actual_path.display()
                                 ));
                                 record_button.set_sensitive(false);
@@ -158,7 +160,7 @@ fn build_ui(app: &Application) {
                             Err(error) => status.set_text(&error),
                         }
                     } else {
-                        status.set_text("Scegli una destinazione locale.");
+                        status.set_text(tr("Choose a local destination.").as_ref());
                     }
                 }
                 chooser.destroy();
@@ -202,13 +204,13 @@ fn build_ui(app: &Application) {
         if let Some((success, path)) = finished {
             let message = if success {
                 format!(
-                    "Registrazione salvata · {}",
+                    "Recordzione salvata · {}",
                     path.as_deref()
                         .unwrap_or(Path::new("file sconosciuto"))
                         .display()
                 )
             } else {
-                "La registrazione è terminata con un errore.".to_owned()
+                "Recording ended with an error.".to_owned()
             };
             poll_status.set_text(&message);
             record_button.set_sensitive(true);
