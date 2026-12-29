@@ -2,6 +2,7 @@ use gst::prelude::*;
 use gstreamer as gst;
 use gtk::glib;
 use gtk::prelude::*;
+use readyos_ui::{install_styles, tr};
 use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Label, Orientation};
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
@@ -20,7 +21,7 @@ fn start_preview() -> Result<gst::Pipeline, String> {
 
     pipeline
         .set_state(gst::State::Playing)
-        .map_err(|error| format!("Impossibile avviare l'anteprima: {error}"))?;
+        .map_err(|error| format!("Could not start the preview: {error}"))?;
 
     Ok(pipeline)
 }
@@ -30,32 +31,33 @@ fn stop_preview(pipeline: gst::Pipeline) {
 }
 
 fn build_ui(app: &Application) {
+    install_styles();
     let root = GtkBox::new(Orientation::Vertical, 12);
     root.set_margin_top(20);
     root.set_margin_bottom(20);
     root.set_margin_start(20);
     root.set_margin_end(20);
 
-    let title = Label::new(Some("Ready Camera"));
+    let title = Label::new(Some(tr("Ready Camera").as_ref()));
     title.add_css_class("title-2");
     title.set_halign(gtk::Align::Start);
     root.append(&title);
 
     let explanation = Label::new(Some(
-        "Anteprima dal dispositivo video predefinito tramite PipeWire. La videocamera viene attivata soltanto quando premi Avvia anteprima; il video viene mostrato in una finestra separata.",
+        "Preview the default video device through PipeWire. The camera starts only after you press Start preview; video appears in a separate window.",
     ));
     explanation.set_wrap(true);
     explanation.set_halign(gtk::Align::Start);
     explanation.add_css_class("dim-label");
     root.append(&explanation);
 
-    let status = Label::new(Some("Camera inattiva"));
+    let status = Label::new(Some(tr("Camera inattiva").as_ref()));
     status.set_halign(gtk::Align::Start);
     root.append(&status);
 
     let actions = GtkBox::new(Orientation::Horizontal, 8);
-    let start = Button::with_label("Avvia anteprima");
-    let stop = Button::with_label("Ferma");
+    let start = Button::with_label(tr("Start preview").as_ref());
+    let stop = Button::with_label(tr("Ferma").as_ref());
     stop.set_sensitive(false);
     actions.append(&start);
     actions.append(&stop);
@@ -85,7 +87,7 @@ fn build_ui(app: &Application) {
             match start_preview() {
                 Ok(active_pipeline) => {
                     *pipeline.borrow_mut() = Some(active_pipeline);
-                    status.set_text("● Anteprima attiva · dispositivo video predefinito");
+                    status.set_text(tr("● Preview active · default video device").as_ref());
                     start.set_sensitive(false);
                     stop.set_sensitive(true);
                 }
@@ -103,7 +105,7 @@ fn build_ui(app: &Application) {
             if let Some(active_pipeline) = pipeline.borrow_mut().take() {
                 stop_preview(active_pipeline);
             }
-            status.set_text("Anteprima fermata");
+            status.set_text(tr("Anteprima fermata").as_ref());
             start.set_sensitive(true);
             stop.set_sensitive(false);
         }
@@ -135,7 +137,7 @@ fn build_ui(app: &Application) {
                     if let Some(active_pipeline) = poll_pipeline.borrow_mut().take() {
                         stop_preview(active_pipeline);
                     }
-                    poll_status.set_text("Il flusso video è terminato.");
+                    poll_status.set_text(tr("The video stream has ended.").as_ref());
                     poll_start.set_sensitive(true);
                     poll_stop.set_sensitive(false);
                 }
