@@ -127,3 +127,42 @@ Develop the Ready OS-owned applications as individual Rust projects: image viewe
 - Implement signed App Store catalogue verification and transaction flow.
 - Integrate camera/audio capture permissions through the desktop portal where supported, test device selection/unplug/suspend/error recovery, and provide a proper embedded preview.
 - Add app-specific accessibility, high-DPI and keyboard-navigation tests and genuine Plasma runtime screenshots.
+
+
+## 2026-12-29 — Planned: Ready Installer becomes a real OS installer
+
+**User clarification:** Ready Installer must install Ready OS onto the PC, not merely list disks or produce a plan.  
+**Status:** Plan recorded; implementation follows this entry.
+
+### Architecture
+- Rust/GTK4 remains the user-facing wizard and orchestrator.
+- A separate, narrowly scoped privileged Rust engine performs storage preparation. The GUI itself never runs as root; elevation is requested for the installation transaction only.
+- Use Arch Linux's upstream `archinstall` engine for package installation and system configuration, with an explicitly pre-mounted target. Do not use its `default_layout` / Best Effort mode because upstream documents that it wipes data.
+- The current Arch package index reports archinstall 4.5-1. Require a supported 4.5.x engine for the first integration and reject unknown versions until compatibility is reviewed.
+- Use GRUB on UEFI, preserving an existing EFI System Partition without formatting it. The initial supported install mode is UEFI + GPT; unsupported modes must fail before storage changes.
+- Create Btrfs subvolumes for system/home/snapshots/recovery. A snapshot on the same physical disk is not an external backup and must never be described as one.
+
+### Initial supported storage path
+- Detect all physical disks and the live-medium/root disk ancestry; refuse to target the current system/live disk, removable media or read-only devices.
+- For an existing GPT disk, offer only a freshly revalidated unallocated region. Do not shrink NTFS/Windows partitions in this first implementation.
+- For a genuinely blank disk, create a GPT layout only after checking that no filesystem/RAID/LVM signatures exist and obtaining a separate explicit whole-disk confirmation.
+- Preserve a recognized existing ESP byte-for-byte; never format it. Create a new ESP only on a blank disk.
+- Optional LUKS2 encrypts the new Ready OS root partition. Credentials must not appear in argv or ordinary logs; temporary request/credential files must be restrictive and removed after use.
+- Re-read and compare the disk layout immediately before partitioning. If the device, free-space region or partition table changed, abort.
+
+### Archinstall integration
+- Prepare and mount the selected filesystem from the Rust engine, then pass Archinstall a `pre_mounted_config` pointing at the target. Upstream documentation states this mode does not partition or format disks.
+- Supply fixed, reviewed package/configuration values: GRUB, Linux kernel, Plasma, SDDM, Dolphin, Konsole, NetworkManager, PipeWire/WirePlumber, Btrfs tools and required firmware/network packages.
+- Keep custom commands constant and authored in source; never interpolate user input into a shell command.
+- Keep Arch's package signatures and complete-system package transaction behavior; no partial upgrades or unsigned repositories.
+
+### Validation / release gate
+- Unit-test disk parsing, stale-plan rejection, partition geometry, config generation, credential handling and command construction with mocked executors.
+- CI must pass formatting, catalog/desktop validation, unit tests, workspace check and Clippy on the exact PR head.
+- Before a public installable ISO, test the full transaction in disposable UEFI QEMU/KVM VMs: blank GPT disk, Windows/EFI disk with unused space, low space, removable/current boot disk, encrypted install, network loss and process interruption. Compare partition tables and verify the installed system boots.
+- Do not label the installer release-ready or enable disk writes in a public ISO until the VM matrix passes.
+
+### External upstream contract checked
+- Arch Linux manual `archinstall(1)` dated 2026-09-29 describes `pre_mounted_config` as leaving disks untouched, `manual_partitioning`, the GRUB option and `--dry-run`.
+- Arch Linux package index currently lists archinstall 4.5-1 (GPL-3.0-only); preserve upstream attribution and license obligations.
+- Sources: https://man.archlinux.org/man/archinstall.1 and https://archlinux.org/packages/extra/any/archinstall/
