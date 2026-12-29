@@ -638,8 +638,8 @@ mod tests {
 
 pub mod install;
 pub use install::{
-    InstallRequest, PartitionPlan, ReadyOsInstallPlan, archinstall_config,
-    archinstall_credentials, build_readyos_install_plan,
+    InstallRequest, PartitionPlan, ReadyOsInstallPlan, archinstall_config, archinstall_credentials,
+    build_readyos_install_plan,
 };
 
 /// Inspect one selected disk with parted and attach live mountpoints from lsblk.
@@ -675,7 +675,11 @@ pub fn inspect_disk_layout(device: &DeviceSummary) -> Result<DiskLayout, PlanErr
             .args(["--no-act", "--noheadings", "--output", "TYPE", &device.path])
             .output()
             .map_err(|error| PlanError(format!("Unable to inspect disk signatures: {error}")))?;
-        if !signatures.status.success() || !String::from_utf8_lossy(&signatures.stdout).trim().is_empty() {
+        if !signatures.status.success()
+            || !String::from_utf8_lossy(&signatures.stdout)
+                .trim()
+                .is_empty()
+        {
             return Err(PlanError(format!(
                 "parted could not inspect {} and the disk is not demonstrably blank.",
                 device.path
