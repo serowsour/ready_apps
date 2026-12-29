@@ -1,6 +1,7 @@
 use ready_installer_core::{
-    DiskLayout, InstallRequest, PartitionPlan, ReadyOsInstallPlan, TARGET_MOUNTPOINT, archinstall_config,
-    archinstall_credentials, build_readyos_install_plan, inspect_devices, inspect_disk_layout,
+    DiskLayout, InstallRequest, PartitionPlan, ReadyOsInstallPlan, TARGET_MOUNTPOINT,
+    archinstall_config, archinstall_credentials, build_readyos_install_plan, inspect_devices,
+    inspect_disk_layout,
 };
 use std::{
     env, fs,
@@ -424,23 +425,23 @@ fn create_partitions(plan: &mut ReadyOsInstallPlan) -> Result<(), String> {
         .ok_or_else(|| "Il disco è scomparso dopo la creazione delle partizioni.".to_owned())?;
     let refreshed = inspect_disk_layout(device).map_err(|error| error.to_string())?;
 
-    let (root_number, root_path) =
-        resolve_created_partition(&refreshed, &plan.root, false)?;
+    let (root_number, root_path) = resolve_created_partition(&refreshed, &plan.root, false)?;
     plan.root.number = root_number;
     plan.root.path = root_path;
 
     if let Some(esp) = plan.create_esp.as_mut() {
-        let (esp_number, esp_path) =
-            resolve_created_partition(&refreshed, esp, true)?;
+        let (esp_number, esp_path) = resolve_created_partition(&refreshed, esp, true)?;
         esp.number = esp_number;
         esp.path = esp_path;
     }
 
-    require_block_device(&plan.root.path)
-        .map_err(|_| "La nuova partizione Ready OS non è comparsa come dispositivo a blocchi.".to_owned())?;
+    require_block_device(&plan.root.path).map_err(|_| {
+        "La nuova partizione Ready OS non è comparsa come dispositivo a blocchi.".to_owned()
+    })?;
     if let Some(esp) = &plan.create_esp {
-        require_block_device(&esp.path)
-            .map_err(|_| "La nuova partizione EFI non è comparsa come dispositivo a blocchi.".to_owned())?;
+        require_block_device(&esp.path).map_err(|_| {
+            "La nuova partizione EFI non è comparsa come dispositivo a blocchi.".to_owned()
+        })?;
     }
 
     Ok(())
