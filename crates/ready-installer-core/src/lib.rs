@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use std::process::Command;
 
 pub const MIB: u64 = 1024 * 1024;
@@ -15,7 +16,7 @@ pub struct DeviceSummary {
     pub hosts_current_system: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Partition {
     pub number: u32,
     pub path: String,
@@ -35,7 +36,7 @@ impl Partition {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FreeSpace {
     pub start: u64,
     pub size: u64,
@@ -47,7 +48,7 @@ impl FreeSpace {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiskLayout {
     pub device: String,
     pub size: u64,
@@ -632,4 +633,80 @@ mod tests {
         };
         assert!(build_install_plan(&disk, &invented, 16, false).is_err());
     }
+}
+
+
+pub mod install;
+pub use install::{
+    InstallRequest, PartitionPlan, ReadyOsInstallPlan, archinstall_config,
+    archinstall_credentials, build_readyos_install_plan,
+};
+
+/// Inspect one selected disk with parted and attach live mountpoints from lsblk.
+pub fn inspect_disk_layout(device: &DeviceSummary) -> Result<DiskLayout, PlanError> {
+    let output = Command::new("parted")
+        .args([
+            "--machine",
+            "--script",
+            &device.path,
+            "unit",
+            "B",
+            "print",
+            "free",
+        ])
+        .output()
+        .map_err(|error| PlanError(format!("Unable to inspect disk layout: {error}")))?;
+
+    if !output.status.success() {
+        return Err(PlanError(format!(
+            "parted could not inspect {}.",
+            device.path
+        )));
+    }
+
+    let parted_text = String::from_utf8(output.stdout)
+        .map_err(|_| PlanError("parted returned non-UTF-8 output.".to_owned()))?;
+    let mut layout = parse_parted_machine(
+        &device.path,
+        &parted_text,
+        &device.model,
+        device.removable,
+        device.read_only,
+        device.hosts_current_system,
+    )?;
+
+    let mounts = Command::new("lsblk")
+        .args(["--pairs", "--output", "PATH,MOUNTPOINTS"])
+        .output()
+        .map_err(|error| PlanError(format!("Unable to read mountpoints: {error}")))?;
+    if !mounts.status.success() {
+        return Err(PlanError("lsblk could not read mountpoints.".to_owned()));
+    }
+    let mount_text = String::from_utf8(mounts.stdout)
+        .map_err(|_| PlanError("lsblk returned non-UTF-8 mount data.".to_owned()))?;
+    let mut mount_by_path = std::collections::BTreeMap::new();
+    for line in mount_text.lines() {
+        let Some(row) = parse_pairs(line) else {
+            continue;
+        };
+        let Some(path) = row.get("PATH") else {
+            continue;
+        };
+        let value = row.get("MOUNTPOINTS").map(String::as_str).unwrap_or("");
+        let points = value
+            .split("\\x0a")
+            .filter(|point| !point.is_empty())
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        mount_by_path.insert(path.clone(), points);
+    }
+
+    for partition in &mut layout.partitions {
+        partition.mounted_at = mount_by_path
+            .get(&partition.path)
+            .cloned()
+            .unwrap_or_default();
+    }
+
+    Ok(layout)
 }
