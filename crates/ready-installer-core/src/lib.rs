@@ -29,7 +29,9 @@ pub struct Partition {
 
 impl Partition {
     pub fn is_esp(&self) -> bool {
-        self.flags.iter().any(|flag| flag.eq_ignore_ascii_case("esp"))
+        self.flags
+            .iter()
+            .any(|flag| flag.eq_ignore_ascii_case("esp"))
     }
 }
 
@@ -169,7 +171,9 @@ pub fn inspect_devices() -> Result<Vec<DeviceSummary>, PlanError> {
         .map_err(|error| PlanError(format!("Unable to run lsblk: {error}")))?;
 
     if !output.status.success() {
-        return Err(PlanError("lsblk could not inspect block devices.".to_owned()));
+        return Err(PlanError(
+            "lsblk could not inspect block devices.".to_owned(),
+        ));
     }
 
     let text = String::from_utf8(output.stdout)
@@ -189,9 +193,10 @@ pub fn inspect_devices() -> Result<Vec<DeviceSummary>, PlanError> {
                 parent_by_name.insert(name.clone(), parent.clone());
             }
             let mounts = row.get("MOUNTPOINTS").map(String::as_str).unwrap_or("");
-            if mounts.split_whitespace().any(|mount| {
-                matches!(mount, "/" | "/boot" | "/boot/efi" | "/run/archiso/bootmnt")
-            }) {
+            if mounts
+                .split_whitespace()
+                .any(|mount| matches!(mount, "/" | "/boot" | "/boot/efi" | "/run/archiso/bootmnt"))
+            {
                 current_mount_nodes.insert(name.clone());
             }
         }
@@ -224,7 +229,12 @@ pub fn inspect_devices() -> Result<Vec<DeviceSummary>, PlanError> {
         devices.push(DeviceSummary {
             path: path.clone(),
             name: name.clone(),
-            model: row.get("MODEL").cloned().unwrap_or_default().trim().to_owned(),
+            model: row
+                .get("MODEL")
+                .cloned()
+                .unwrap_or_default()
+                .trim()
+                .to_owned(),
             size_bytes,
             removable: parse_bool(row.get("RM")),
             read_only: parse_bool(row.get("RO")),
@@ -287,17 +297,25 @@ pub fn parse_parted_machine(
 
         if let Some(index) = fields.iter().position(|field| field == "free") {
             if index < 3 {
-                return Err(PlanError("Malformed free-space row from parted.".to_owned()));
+                return Err(PlanError(
+                    "Malformed free-space row from parted.".to_owned(),
+                ));
             }
             let start = parse_bytes(&fields[index - 3])?;
             let size = parse_bytes(&fields[index - 1])?;
             if size > 0 {
-                free_spaces.push(FreeSpace { start, size });
+                free_spaces.push(FreeSpace {
+                    start,
+                    size,
+                });
             }
             continue;
         }
 
-        if fields.first().is_some_and(|value| value.parse::<u32>().is_ok()) {
+        if fields
+            .first()
+            .is_some_and(|value| value.parse::<u32>().is_ok())
+        {
             if fields.len() < 4 {
                 return Err(PlanError("Malformed partition row from parted.".to_owned()));
             }
@@ -306,9 +324,15 @@ pub fn parse_parted_machine(
                 .map_err(|_| PlanError("Invalid partition number.".to_owned()))?;
             let start = parse_bytes(&fields[1])?;
             let size = parse_bytes(&fields[3])?;
-            let flags = fields.get(6)
-                .map(|value| value.split(',').map(|flag| flag.trim().to_ascii_lowercase())
-                    .filter(|flag| !flag.is_empty()).collect())
+            let flags = fields
+                .get(6)
+                .map(|value| {
+                    value
+                        .split(',')
+                        .map(|flag| flag.trim().to_ascii_lowercase())
+                        .filter(|flag| !flag.is_empty())
+                        .collect()
+                })
                 .unwrap_or_default();
             partitions.push(Partition {
                 number,
@@ -338,7 +362,10 @@ pub fn parse_parted_machine(
         let start = MIB;
         let end = size.saturating_sub(MIB);
         if end > start {
-            free_spaces.push(FreeSpace { start, size: end - start });
+            free_spaces.push(FreeSpace {
+                start,
+                size: end - start,
+            });
         }
     }
 
@@ -368,16 +395,24 @@ pub fn build_install_plan(
         ));
     }
     if disk.table.as_deref().is_some_and(|table| table != "gpt") {
-        return Err(PlanError("Only GPT disks are supported by this planner.".to_owned()));
+        return Err(PlanError(
+            "Only GPT disks are supported by this planner.".to_owned(),
+        ));
     }
     if recovery_gib < 16 || recovery_gib > 512 {
-        return Err(PlanError("Recovery space must be between 16 and 512 GiB.".to_owned()));
+        return Err(PlanError(
+            "Recovery space must be between 16 and 512 GiB.".to_owned(),
+        ));
     }
     if !disk.free_spaces.contains(selected_space) {
-        return Err(PlanError("Selected free space does not belong to this disk.".to_owned()));
+        return Err(PlanError(
+            "Selected free space does not belong to this disk.".to_owned(),
+        ));
     }
     if selected_space.start < MIB {
-        return Err(PlanError("Selected free space overlaps reserved disk space.".to_owned()));
+        return Err(PlanError(
+            "Selected free space overlaps reserved disk space.".to_owned(),
+        ));
     }
 
     let recovery_bytes = recovery_gib
@@ -390,10 +425,16 @@ pub fn build_install_plan(
         .and_then(|size| size.checked_add(esp_bytes))
         .ok_or_else(|| PlanError("Requested layout is too large.".to_owned()))?;
     if selected_space.size < minimum {
-        return Err(PlanError("Not enough unallocated space for system and recovery.".to_owned()));
+        return Err(PlanError(
+            "Not enough unallocated space for system and recovery.".to_owned(),
+        ));
     }
 
-    let existing_esps: Vec<_> = disk.partitions.iter().filter(|part| part.is_esp()).collect();
+    let existing_esps: Vec<_> = disk
+        .partitions
+        .iter()
+        .filter(|part| part.is_esp())
+        .collect();
     if !disk.partitions.is_empty() && existing_esps.len() != 1 {
         return Err(PlanError(
             "Existing disks must have exactly one recognizable EFI System Partition.".to_owned(),
@@ -401,7 +442,10 @@ pub fn build_install_plan(
     }
     if let Some(esp) = existing_esps.first()
         && esp.mounted_at.iter().any(|mount| {
-            matches!(mount.as_str(), "/" | "/boot" | "/boot/efi" | "/run/archiso/bootmnt")
+            matches!(
+                mount.as_str(),
+                "/" | "/boot" | "/boot/efi" | "/run/archiso/bootmnt"
+            )
         })
     {
         return Err(PlanError(
@@ -437,21 +481,28 @@ pub fn build_install_plan(
         });
     }
 
-    let end = selected_space.end().ok_or_else(|| PlanError("Free-space boundary overflow.".to_owned()))?;
+    let end = selected_space
+        .end()
+        .ok_or_else(|| PlanError("Free-space boundary overflow.".to_owned()))?;
     let remaining = end.saturating_sub(cursor);
     let root_size = remaining
         .saturating_sub(recovery_bytes)
         .checked_div(MIB)
-        .unwrap_or(0) * MIB;
+        .unwrap_or(0)
+        * MIB;
     if root_size < MIN_ROOT_BYTES {
-        return Err(PlanError("The chosen space cannot fit the minimum root partition.".to_owned()));
+        return Err(PlanError(
+            "The chosen space cannot fit the minimum root partition.".to_owned(),
+        ));
     }
     let recovery_start = cursor
         .checked_add(root_size)
         .ok_or_else(|| PlanError("Partition boundary overflow.".to_owned()))?;
     let actual_recovery = end.saturating_sub(recovery_start);
     if actual_recovery < recovery_bytes {
-        return Err(PlanError("Recovery partition would be smaller than requested.".to_owned()));
+        return Err(PlanError(
+            "Recovery partition would be smaller than requested.".to_owned(),
+        ));
     }
 
     plan.push(PlannedPartition {
@@ -491,15 +542,7 @@ mod tests {
     const WINDOWS_DISK: &str = "BYT;\n/dev/sda:161061273600B:scsi:512:4096:gpt:Example SSD:;\n1:1048576B:538968063B:537919488B:fat32:EFI System Partition:boot, esp;\n2:538968064B:50000000000B:49461031937B:ntfs:Windows:msftdata;\n:50000001024B:161060225023B:111060224000B:free;\n";
 
     fn disk_with_free_space() -> DiskLayout {
-        parse_parted_machine(
-            "/dev/sda",
-            WINDOWS_DISK,
-            "Example SSD",
-            false,
-            false,
-            false,
-        )
-        .unwrap()
+        parse_parted_machine("/dev/sda", WINDOWS_DISK, "Example SSD", false, false, false).unwrap()
     }
 
     #[test]
@@ -575,14 +618,21 @@ mod tests {
             ("root".to_owned(), "cryptroot".to_owned()),
         ]);
         assert!(super::node_belongs_to_disk("root", "nvme0n1", &parents));
-        assert!(super::node_belongs_to_disk("cryptroot", "nvme0n1", &parents));
+        assert!(super::node_belongs_to_disk(
+            "cryptroot",
+            "nvme0n1",
+            &parents
+        ));
         assert!(!super::node_belongs_to_disk("root", "sdb", &parents));
     }
 
     #[test]
     fn refuses_a_partition_range_that_was_not_discovered() {
         let disk = disk_with_free_space();
-        let invented = FreeSpace { start: 10 * MIB, size: 100 * GIB };
+        let invented = FreeSpace {
+            start: 10 * MIB,
+            size: 100 * GIB,
+        };
         assert!(build_install_plan(&disk, &invented, 16, false).is_err());
     }
 }
