@@ -56,8 +56,7 @@ impl InstallRequest {
     pub fn validate(&self) -> Result<(), PlanError> {
         if self.confirm_disk_path != self.expected_layout.device {
             return Err(PlanError(
-                "To confirm, enter the exact path of the selected disk."
-                    .to_owned(),
+                "To confirm, enter the exact path of the selected disk.".to_owned(),
             ));
         }
         if self.expected_layout.major_minor.trim().is_empty() {
@@ -200,14 +199,12 @@ fn existing_efi_partition(layout: &DiskLayout) -> Result<Option<&Partition>, Pla
 
     if esps.len() > 1 {
         return Err(PlanError(
-            "Multiple EFI partitions were found. Manual selection is not supported yet."
-                .to_owned(),
+            "Multiple EFI partitions were found. Manual selection is not supported yet.".to_owned(),
         ));
     }
     if !layout.partitions.is_empty() && esps.is_empty() {
         return Err(PlanError(
-            "The disk contains partitions but no recognizable EFI System Partition."
-                .to_owned(),
+            "The disk contains partitions but no recognizable EFI System Partition.".to_owned(),
         ));
     }
     if let Some(esp) = esps.first() {
@@ -310,21 +307,17 @@ pub fn build_readyos_install_plan(
         .as_ref()
         .map(|esp| esp.start_bytes.saturating_add(esp.size_bytes))
         .unwrap_or(selected_space.start);
-    let root_start = align_up(root_start_unaligned, alignment).ok_or_else(|| {
-        PlanError("Invalid system partition alignment.".to_owned())
-    })?;
+    let root_start = align_up(root_start_unaligned, alignment)
+        .ok_or_else(|| PlanError("Invalid system partition alignment.".to_owned()))?;
     let last_usable_byte = free_end
         .checked_sub(sector)
         .ok_or_else(|| PlanError("The free-space region is too small.".to_owned()))?;
-    let root_end = align_down(last_usable_byte, sector).ok_or_else(|| {
-        PlanError("Invalid system partition alignment.".to_owned())
-    })?;
+    let root_end = align_down(last_usable_byte, sector)
+        .ok_or_else(|| PlanError("Invalid system partition alignment.".to_owned()))?;
     let root_size = root_end
         .checked_sub(root_start)
         .and_then(|size| size.checked_add(sector))
-        .ok_or_else(|| {
-            PlanError("Invalid system partition size.".to_owned())
-        })?;
+        .ok_or_else(|| PlanError("Invalid system partition size.".to_owned()))?;
 
     if root_size < MIN_READY_ROOT_BYTES {
         return Err(PlanError(
