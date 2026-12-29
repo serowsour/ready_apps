@@ -19,7 +19,7 @@ use std::{
     time::Duration,
 };
 use tempfile::NamedTempFile;
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 const APP_ID: &str = "org.readyos.installer";
 const ENGINE_PATH: &str = "/usr/bin/ready-installer-engine";
@@ -324,8 +324,10 @@ fn start_privileged_install(
         .set_permissions(std::fs::Permissions::from_mode(0o600))
         .map_err(|error| format!("Impossibile proteggere la richiesta: {error}"))?;
 
-    let encoded = serde_json::to_vec(request)
-        .map_err(|error| format!("Impossibile serializzare la richiesta: {error}"))?;
+    let encoded = Zeroizing::new(
+        serde_json::to_vec(request)
+            .map_err(|error| format!("Impossibile serializzare la richiesta: {error}"))?,
+    );
     request_file
         .write_all(&encoded)
         .and_then(|_| request_file.as_file().sync_all())
@@ -676,6 +678,10 @@ fn build_ui(app: &Application) {
                         .buffer()
                         .set_text("Richiesta inviata al motore privilegiato.");
                     status.set_text("Installazione in corso. Non spegnere il PC.");
+                    password.set_text("");
+                    password_confirm.set_text("");
+                    encryption_password.set_text("");
+                    encryption_password_confirm.set_text("");
                     install_button.set_sensitive(false);
                     refresh_button.set_sensitive(false);
                     disk_combo.set_sensitive(false);
