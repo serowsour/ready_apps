@@ -66,4 +66,64 @@ Develop the Ready OS-owned applications as individual Rust projects: image viewe
 - The current installer core is a Python read-only planner. A Rust plan generator is not equivalent to a complete installer.
 - No QEMU/KVM graphical test runtime is available in this development session; passing CI is not a GUI verification.
 - Brave, AUR helpers and other unreviewed sources are outside this phase.
-\n\n## 2026-12-29 — Implementation: first Rust application-suite slice\n\n**Branch:** `feat/ready-app-suite-phase1`  \n**Pull request:** #9 — https://github.com/serowsour/ready_apps/pull/9  \n**Status:** Source changes prepared; CI run 51 queued at the time of this log entry. Runtime and package validation pending.\n\n### Implemented source\n- Registered the new system and app crates in the Cargo workspace.\n- Added `crates/readyos-system` for read-only OS/memory/load snapshots and advisory recommendations; fixed blank-line handling in `/proc/meminfo` parsing.\n- Added `ready` CLI commands `status`, `doctor`, `version` and `help`; they perform read-only reporting.\n- Added Ready Optimizer GTK UI over the same read-only report. No process termination, service changes, cache deletion or privileged tuning is implemented.\n- Added `crates/ready-installer-core` with read-only `lsblk` inventory parsing, machine-readable partition-layout parsing, and conservative no-wipe planning. Added a shared ancestor check that identifies the root disk through device-mapper/LVM layers and a unit test for that production helper.\n- Added Ready Installer GTK preflight UI that displays disks and explicitly states it cannot modify partitions or filesystems. It is not a full installer.\n- Expanded Ready Gallery with same-folder previous/next navigation, a 64 MiB input cap and a scaled Pixbuf preview (bounded to 4096×4096) rather than creating a full-resolution GTK texture.\n- Added Ready Chess GTK application using the `chess` Rust rules engine for local two-player play, legal move validation, undo/restart and queen promotion in the UI.\n- Added Ready App Store source-label shell; all installation actions remain disabled because no signed Ready OS package repository or transaction controller exists.\n- Added Ready Gaming Zone, which discovers installed desktop entries categorized as Game and launches through GIO. It does not execute catalogue scripts or download games.\n- Added Ready Recorder for explicit PipeWire WAV capture via `pw-record`, with start/stop controls and a visible recording state.\n- Added Ready Camera for explicit PipeWire/GStreamer preview via a fixed pipeline. The preview sink is currently a GStreamer-managed window, not embedded in the GTK window.\n- Changed shared GTK style installation to leave the active desktop theme in control, preserving KDE Breeze/native styling rather than imposing another stylesheet.\n- Added GStreamer development headers to CI for the Ready Camera crate.\n- Updated the application catalog, README and code audit with honest prototype and release-gate labels.\n\n### Safety boundaries\n- No GUI runs as root; no shell command is constructed from user input or catalogue fields.\n- The installer has no partition/format executor. Its current UI only lists disks; no complete install path is claimed.\n- The App Store cannot install anything yet. It remains a shell until signed repository metadata, signature verification, package publication and a safe update transaction path exist.\n- The optimizer is advisory/read-only. It does not kill processes, disable services or delete data.\n- Gaming Zone launches only existing installed application entries.\n- Camera and recorder start only after explicit user action; portal permission/device-loss tests are not yet complete.\n- No app from this branch is packaged, signed or added to the ISO.\n\n### Validation\n- The previous Ready Capture PR formatting failure was traced to one `rustfmt` line-wrap mismatch in `Command::new("spectacle")`; the source was changed to match rustfmt before this suite PR was opened.\n- The latest app workspace check at the time of writing is Ready Apps CI run 51 (ID `52426139555`), associated with PR #9. It is queued; no formatting, compilation, tests or Clippy result is claimed yet.\n- No local Cargo/Rust toolchain, GTK session, PipeWire runtime, camera device, Plasma VM or QEMU/KVM is available in this editing session. No local execution, recording, camera preview, GUI screenshot, package build or destructive installer test is claimed.\n- Official PipeWire manual confirms `pw-record` supports `--rate`, `--channels` and `--format` options; the Arch package index identifies `gst-plugin-pipewire` as the PipeWire GStreamer plugin. These dependencies still need target-image packaging and runtime verification.\n\n### Key commit references\n- `72f2b37bc28ab9779ffd7d7d520505918d7729bb` — read-only Ready OS system crate\n- `df453c8795ed2275b336714c31872549cd50a447` — Ready CLI\n- `f4ace66a9f75181de79cf906494373cb49c4a2ef` — Ready Optimizer GTK4 buffer fix\n- `e74146d578fc184846862bfd7e91c600f6f383ca` and `d8dfe98d1a5ada974d98a951baa69fac63a212e6` — installer planner and root-disk ancestry guard\n- `53286e612afe2831116de713f3069366405f3822` — Ready Installer preflight UI\n- `e3090e5857976e98a450ab3056f26d83d004fb3b` and `9e3666c3d0d35c58d40ba1bf6f80218340780f65` — Gallery navigation and scaled preview\n- `6ce886180f4d924ce6420ba653350a0f64df2752` — Ready Chess promotion/ownership correction\n- `6cf170b3582a770d140090326d3e663ac9311f72` — disable all App Store install actions in prototype\n- `9272dd87febe98993912abca19e8e56caa7e4eed` — Ready Gaming Zone\n- `20427ae5663b67c197f62c37980aab9f5c43d0a6` — Ready Recorder close/finalization correction\n- `f9db65e94ecc1f20162f68953aa074ad3996574d` — Ready Camera preview prototype\n- `60bb0078ed2c5202339f249b8d073416726255fe` — current PR #9 head before this development-log update\n\n### Remaining work\n- Fix every CI failure on the exact PR head before considering merge.\n- Add Arch PKGBUILDs and test package creation; do not make the apps part of the ISO until runtime checks pass.\n- Complete installer UX, mountpoint discovery, storage and bootloader planning, encryption UX, recovery design and extensive disposable-VM test coverage before implementing any disk-writing executor.\n- Implement signed App Store catalogue verification and transaction flow.\n- Integrate camera/audio capture permissions through the desktop portal where supported, test device selection/unplug/suspend/error recovery, and provide a proper embedded preview.\n- Add app-specific accessibility, high-DPI and keyboard-navigation tests and genuine Plasma runtime screenshots.\n
+
+
+## 2026-12-29 — Implementation: first Rust application-suite slice
+
+**Branch:** `feat/ready-app-suite-phase1`  
+**Pull request:** #9 — https://github.com/serowsour/ready_apps/pull/9  
+**Status:** Source changes prepared; CI run 51 queued at the time of this log entry. Runtime and package validation pending.
+
+### Implemented source
+- Registered the new system and app crates in the Cargo workspace.
+- Added `crates/readyos-system` for read-only OS/memory/load snapshots and advisory recommendations; fixed blank-line handling in `/proc/meminfo` parsing.
+- Added `ready` CLI commands `status`, `doctor`, `version` and `help`; they perform read-only reporting.
+- Added Ready Optimizer GTK UI over the same read-only report. No process termination, service changes, cache deletion or privileged tuning is implemented.
+- Added `crates/ready-installer-core` with read-only `lsblk` inventory parsing, machine-readable partition-layout parsing, and conservative no-wipe planning. Added a shared ancestor check that identifies the root disk through device-mapper/LVM layers and a unit test for that production helper.
+- Added Ready Installer GTK preflight UI that displays disks and explicitly states it cannot modify partitions or filesystems. It is not a full installer.
+- Expanded Ready Gallery with same-folder previous/next navigation, a 64 MiB input cap and a scaled Pixbuf preview (bounded to 4096×4096) rather than creating a full-resolution GTK texture.
+- Added Ready Chess GTK application using the `chess` Rust rules engine for local two-player play, legal move validation, undo/restart and queen promotion in the UI.
+- Added Ready App Store source-label shell; all installation actions remain disabled because no signed Ready OS package repository or transaction controller exists.
+- Added Ready Gaming Zone, which discovers installed desktop entries categorized as Game and launches through GIO. It does not execute catalogue scripts or download games.
+- Added Ready Recorder for explicit PipeWire WAV capture via `pw-record`, with start/stop controls and a visible recording state.
+- Added Ready Camera for explicit PipeWire/GStreamer preview via a fixed pipeline. The preview sink is currently a GStreamer-managed window, not embedded in the GTK window.
+- Changed shared GTK style installation to leave the active desktop theme in control, preserving KDE Breeze/native styling rather than imposing another stylesheet.
+- Added GStreamer development headers to CI for the Ready Camera crate.
+- Updated the application catalog, README and code audit with honest prototype and release-gate labels.
+
+### Safety boundaries
+- No GUI runs as root; no shell command is constructed from user input or catalogue fields.
+- The installer has no partition/format executor. Its current UI only lists disks; no complete install path is claimed.
+- The App Store cannot install anything yet. It remains a shell until signed repository metadata, signature verification, package publication and a safe update transaction path exist.
+- The optimizer is advisory/read-only. It does not kill processes, disable services or delete data.
+- Gaming Zone launches only existing installed application entries.
+- Camera and recorder start only after explicit user action; portal permission/device-loss tests are not yet complete.
+- No app from this branch is packaged, signed or added to the ISO.
+
+### Validation
+- The previous Ready Capture PR formatting failure was traced to one `rustfmt` line-wrap mismatch in `Command::new("spectacle")`; the source was changed to match rustfmt before this suite PR was opened.
+- The latest app workspace check at the time of writing is Ready Apps CI run 51 (ID `52426139555`), associated with PR #9. It is queued; no formatting, compilation, tests or Clippy result is claimed yet.
+- No local Cargo/Rust toolchain, GTK session, PipeWire runtime, camera device, Plasma VM or QEMU/KVM is available in this editing session. No local execution, recording, camera preview, GUI screenshot, package build or destructive installer test is claimed.
+- Official PipeWire manual confirms `pw-record` supports `--rate`, `--channels` and `--format` options; the Arch package index identifies `gst-plugin-pipewire` as the PipeWire GStreamer plugin. These dependencies still need target-image packaging and runtime verification.
+
+### Key commit references
+- `72f2b37bc28ab9779ffd7d7d520505918d7729bb` — read-only Ready OS system crate
+- `df453c8795ed2275b336714c31872549cd50a447` — Ready CLI
+- `f4ace66a9f75181de79cf906494373cb49c4a2ef` — Ready Optimizer GTK4 buffer fix
+- `e74146d578fc184846862bfd7e91c600f6f383ca` and `d8dfe98d1a5ada974d98a951baa69fac63a212e6` — installer planner and root-disk ancestry guard
+- `53286e612afe2831116de713f3069366405f3822` — Ready Installer preflight UI
+- `e3090e5857976e98a450ab3056f26d83d004fb3b` and `9e3666c3d0d35c58d40ba1bf6f80218340780f65` — Gallery navigation and scaled preview
+- `6ce886180f4d924ce6420ba653350a0f64df2752` — Ready Chess promotion/ownership correction
+- `6cf170b3582a770d140090326d3e663ac9311f72` — disable all App Store install actions in prototype
+- `9272dd87febe98993912abca19e8e56caa7e4eed` — Ready Gaming Zone
+- `20427ae5663b67c197f62c37980aab9f5c43d0a6` — Ready Recorder close/finalization correction
+- `f9db65e94ecc1f20162f68953aa074ad3996574d` — Ready Camera preview prototype
+- `60bb0078ed2c5202339f249b8d073416726255fe` — current PR #9 head before this development-log update
+
+### Remaining work
+- Fix every CI failure on the exact PR head before considering merge.
+- Add Arch PKGBUILDs and test package creation; do not make the apps part of the ISO until runtime checks pass.
+- Complete installer UX, mountpoint discovery, storage and bootloader planning, encryption UX, recovery design and extensive disposable-VM test coverage before implementing any disk-writing executor.
+- Implement signed App Store catalogue verification and transaction flow.
+- Integrate camera/audio capture permissions through the desktop portal where supported, test device selection/unplug/suspend/error recovery, and provide a proper embedded preview.
+- Add app-specific accessibility, high-DPI and keyboard-navigation tests and genuine Plasma runtime screenshots.
