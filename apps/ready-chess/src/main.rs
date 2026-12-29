@@ -134,7 +134,20 @@ fn handle_square(
                 && matches!(
                     square.to_string().as_str(),
                     "a8" | "b8" | "c8" | "d8" | "e8" | "f8" | "g8" | "h8"
-                    | "a1" | "b1" | "c1" | "d1" | "e1" | "f1" | "g1" | "h1"
+                        | "c8"
+                        | "d8"
+                        | "e8"
+                        | "f8"
+                        | "g8"
+                        | "h8"
+                        | "a1"
+                        | "b1"
+                        | "c1"
+                        | "d1"
+                        | "e1"
+                        | "f1"
+                        | "g1"
+                        | "h1"
                 )
             {
                 uci.push('q');
