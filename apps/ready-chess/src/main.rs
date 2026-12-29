@@ -1,8 +1,6 @@
 use chess::{Board, BoardStatus, ChessMove, Color, MoveGen, Piece, Square};
 use gtk::prelude::*;
-use gtk::{
-    Application, ApplicationWindow, Box as GtkBox, Button, Grid, Label, Orientation,
-};
+use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Grid, Label, Orientation};
 use readyos_ui::install_styles;
 use std::{cell::RefCell, rc::Rc, str::FromStr};
 
@@ -135,8 +133,21 @@ fn handle_square(
             if game.board.piece_on(from) == Some(Piece::Pawn)
                 && matches!(
                     square.to_string().as_str(),
-                    "a8" | "b8" | "c8" | "d8" | "e8" | "f8" | "g8" | "h8"
-                        | "a1" | "b1" | "c1" | "d1" | "e1" | "f1" | "g1" | "h1"
+                    "a8" | "b8"
+                        | "c8"
+                        | "d8"
+                        | "e8"
+                        | "f8"
+                        | "g8"
+                        | "h8"
+                        | "a1"
+                        | "b1"
+                        | "c1"
+                        | "d1"
+                        | "e1"
+                        | "f1"
+                        | "g1"
+                        | "h1"
                 )
             {
                 uci.push('q');
