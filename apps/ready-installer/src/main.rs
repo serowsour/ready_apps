@@ -19,7 +19,7 @@ use std::{
     time::Duration,
 };
 use tempfile::NamedTempFile;
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::Zeroizing;
 
 const APP_ID: &str = "org.readyos.installer";
 const ENGINE_PATH: &str = "/usr/bin/ready-installer-engine";
