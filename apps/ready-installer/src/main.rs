@@ -94,12 +94,24 @@ fn plan_summary(plan: &ReadyOsInstallPlan, encrypted: bool) -> String {
     } else {
         "Partizione Ready OS non cifrata"
     };
+    let partition_table = if plan.create_gpt {
+        "Tabella GPT: verrà creata sul disco vuoto selezionato."
+    } else {
+        "Tabella GPT esistente: verrà mantenuta."
+    };
+    let efi_note = if plan.create_esp.is_some() && !plan.create_gpt {
+        "La partizione EFI preesistente non verrà modificata."
+    } else {
+        "La nuova partizione EFI verrà creata nello spazio libero selezionato."
+    };
 
     format!(
-        "Disco: {} · {}\n{}\nRoot Btrfs: {} · {}\nLayout: @, @home, @snapshots, @log, @pkg, @recovery\n{}\nBootloader: GRUB · UEFI\n\nLe altre partizioni e lo spazio non selezionato non vengono formattati.",
+        "Disco: {} · {}\n{}\n{}\n{}\nRoot Btrfs: {} · {}\nLayout: @, @home, @snapshots, @log, @pkg, @recovery\n{}\nBootloader: GRUB · UEFI\n\nLe altre partizioni e lo spazio non selezionato non vengono formattati.",
         plan.device,
         format_size(plan.disk_size_bytes),
+        partition_table,
         efi,
+        efi_note,
         plan.root.path,
         format_size(plan.root.size_bytes),
         encryption
@@ -721,6 +733,21 @@ fn build_ui(app: &Application) {
             }
         }
         glib::ControlFlow::Continue
+    });
+
+    window.connect_close_request({
+        let running = Rc::clone(&running);
+        let status = status.clone();
+        move |_| {
+            if running.borrow().is_some() {
+                status.set_text(
+                    "L'installazione è in corso. Non chiudere questa finestra e non spegnere il PC.",
+                );
+                glib::Propagation::Stop
+            } else {
+                glib::Propagation::Proceed
+            }
+        }
     });
 
     refresh_inventory(&disk_combo, &free_combo, &inventory, &summary);
