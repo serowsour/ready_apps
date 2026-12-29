@@ -144,7 +144,7 @@ pub fn format_report(snapshot: &SystemSnapshot) -> String {
         .as_ref()
         .map(|value| {
             format!(
-                "{:.1} GiB disponibili su {:.1} GiB",
+                "{:.1} GiB available out of {:.1} GiB",
                 value.available_bytes as f64 / 1024_f64.powi(3),
                 value.total_bytes as f64 / 1024_f64.powi(3)
             )
@@ -224,10 +224,10 @@ mod tests {
             }),
         };
         let report = recommendations(&snapshot).join("\n");
-        assert!(report.contains("memoria disponibile è bassa"));
+        assert!(report.contains("Available memory is low"));
         assert!(!report.contains("kill"));
-        assert!(!report.contains("termina processi"));
-        assert!(report.contains("sola lettura"));
+        assert!(!report.contains("stop processes"));
+        assert!(report.contains("read-only"));
         assert!(format_report(&snapshot).contains("Ready OS"));
     }
 }
