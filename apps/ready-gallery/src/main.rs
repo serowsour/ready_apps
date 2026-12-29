@@ -14,8 +14,9 @@ use std::{
 const APP_ID: &str = "org.readyos.gallery";
 const MAX_IMAGE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_PREVIEW_DIMENSION: i32 = 4096;
-const SUPPORTED_IMAGE_EXTENSIONS: &[&str] =
-    &["png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "svg"];
+const SUPPORTED_IMAGE_EXTENSIONS: &[&str] = &[
+    "png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "svg",
+];
 const SUPPORTED_IMAGE_MIME_TYPES: &[&str] = &[
     "image/png",
     "image/jpeg",
@@ -124,7 +125,8 @@ fn build_ui(app: &Application) {
                             selected_index.set(index);
                             load_current(&image_list, &selected_index, &preview, &status_label);
                         } else {
-                            status_label.set_text("Il file selezionato non è un'immagine supportata.");
+                            status_label
+                                .set_text("Il file selezionato non è un'immagine supportata.");
                         }
                     }
                     Err(error) => status_label.set_text(&error),
@@ -187,10 +189,11 @@ fn list_images_in_parent(selected: &Path) -> Result<Vec<PathBuf>, String> {
         .ok_or_else(|| "La cartella dell'immagine non è disponibile.".to_owned())?;
     let mut paths = Vec::new();
 
-    for entry in fs::read_dir(parent)
-        .map_err(|error| format!("Impossibile leggere la cartella: {error}"))?
+    for entry in
+        fs::read_dir(parent).map_err(|error| format!("Impossibile leggere la cartella: {error}"))?
     {
-        let entry = entry.map_err(|error| format!("Errore durante la lettura della cartella: {error}"))?;
+        let entry =
+            entry.map_err(|error| format!("Errore durante la lettura della cartella: {error}"))?;
         let path = entry.path();
         if path.is_file() && is_supported_image(&path) && validate_image_file(&path).is_ok() {
             paths.push(path);
@@ -247,8 +250,8 @@ fn load_current(
 }
 
 fn validate_image_file(path: &Path) -> Result<(), String> {
-    let metadata = fs::metadata(path)
-        .map_err(|error| format!("Impossibile leggere il file: {error}"))?;
+    let metadata =
+        fs::metadata(path).map_err(|error| format!("Impossibile leggere il file: {error}"))?;
     if !metadata.is_file() {
         return Err("L'elemento selezionato non è un file regolare.".to_owned());
     }
