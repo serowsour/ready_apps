@@ -16,11 +16,7 @@ struct GameState {
 impl Default for GameState {
     fn default() -> Self {
         let board = Board::default();
-        Self {
-            history: vec![board.clone()],
-            board,
-            selected: None,
-        }
+        Self { history: vec![board], board, selected: None }
     }
 }
 
@@ -79,15 +75,10 @@ fn render_board(board: &Board, buttons: &[Button]) {
     for rank in (1..=8).rev() {
         for file in 0..8 {
             let square_text = square_name((b'a' + file) as char, char::from(b'0' + rank));
-            let Some(square) = parse_square(&square_text) else {
-                continue;
-            };
-            let index = (8 - rank) * 8 + file;
-            let Some(button) = buttons.get(index) else {
-                continue;
-            };
-            let label = board
-                .piece_on(square)
+            let Some(square) = parse_square(&square_text) else { continue; };
+            let index = usize::from((8 - rank) * 8 + file);
+            let Some(button) = buttons.get(index) else { continue; };
+            let label = board.piece_on(square)
                 .zip(board.color_on(square))
                 .map(|(piece, color)| piece_glyph(piece, color))
                 .unwrap_or(" ");
@@ -113,9 +104,7 @@ fn handle_square(
     status: &Label,
 ) {
     let mut game = state.borrow_mut();
-    if game.board.status() != BoardStatus::Ongoing {
-        return;
-    }
+    if game.board.status() != BoardStatus::Ongoing { return; }
 
     match game.selected {
         None => {
@@ -133,21 +122,8 @@ fn handle_square(
             if game.board.piece_on(from) == Some(Piece::Pawn)
                 && matches!(
                     square.to_string().as_str(),
-                    "a8" | "b8"
-                        | "c8"
-                        | "d8"
-                        | "e8"
-                        | "f8"
-                        | "g8"
-                        | "h8"
-                        | "a1"
-                        | "b1"
-                        | "c1"
-                        | "d1"
-                        | "e1"
-                        | "f1"
-                        | "g1"
-                        | "h1"
+                    "a8" | "b8" | "c8" | "d8" | "e8" | "f8" | "g8" | "h8"
+                    | "a1" | "b1" | "c1" | "d1" | "e1" | "f1" | "g1" | "h1"
                 )
             {
                 uci.push('q');
@@ -156,7 +132,8 @@ fn handle_square(
             match parse_move(&game.board, &uci) {
                 Ok(next_board) => {
                     game.board = next_board;
-                    game.history.push(game.board.clone());
+                    let snapshot = game.board.clone();
+                    game.history.push(snapshot);
                     game.selected = None;
                     update_status(&game.board, status);
                 }
@@ -164,17 +141,14 @@ fn handle_square(
                     game.selected = Some(square);
                     status.set_text(&format!("Selected {square}. Choose a destination."));
                 }
-                Err(_) => {
-                    status.set_text(tr("Illegal move. Select another destination.").as_ref());
-                }
+                Err(_) => status.set_text(tr("Illegal move. Select another destination.").as_ref()),
             }
         }
     }
 
     let current = game.board.clone();
     drop(game);
-    let buttons = buttons.borrow();
-    render_board(&current, &buttons);
+    render_board(&current, &buttons.borrow());
 }
 
 fn build_ui(app: &Application) {
@@ -191,7 +165,7 @@ fn build_ui(app: &Application) {
     title.set_halign(gtk::Align::Start);
     root.append(&title);
 
-    let status = Label::new(Some(tr("Partita locale · Bianco muove per primo").as_ref()));
+    let status = Label::new(Some(tr("Local game · White moves first").as_ref()));
     status.set_halign(gtk::Align::Start);
     root.append(&status);
 
@@ -208,20 +182,16 @@ fn build_ui(app: &Application) {
     for rank in (1..=8).rev() {
         for file in 0..8 {
             let square_text = square_name((b'a' + file) as char, char::from(b'0' + rank));
-            let Some(square) = parse_square(&square_text) else {
-                continue;
-            };
-            let button = Button::with_label(tr(" ").as_ref());
+            let Some(square) = parse_square(&square_text) else { continue; };
+            let button = Button::with_label(" ");
             button.set_size_request(58, 58);
             button.set_tooltip_text(Some(&square_text));
             let game = Rc::clone(&state);
             let all_buttons = Rc::clone(&buttons);
             let status_label = status.clone();
-            button.connect_clicked(move |_| {
-                handle_square(square, &game, &all_buttons, &status_label);
-            });
+            button.connect_clicked(move |_| handle_square(square, &game, &all_buttons, &status_label));
             buttons.borrow_mut().push(button.clone());
-            grid.attach(&button, file, 8 - rank, 1, 1);
+            grid.attach(&button, i32::from(file), i32::from(8 - rank), 1, 1);
         }
     }
 
@@ -239,9 +209,7 @@ fn build_ui(app: &Application) {
             let mut game = state.borrow_mut();
             if game.history.len() > 1 {
                 game.history.pop();
-                if let Some(previous) = game.history.last().cloned() {
-                    game.board = previous;
-                }
+                if let Some(previous) = game.history.last().cloned() { game.board = previous; }
             }
             game.selected = None;
             let current = game.board;
@@ -257,7 +225,7 @@ fn build_ui(app: &Application) {
         let status = status.clone();
         move |_| {
             *state.borrow_mut() = GameState::default();
-            let board = state.borrow().board.clone();
+            let board = state.borrow().board;
             render_board(&board, &buttons.borrow());
             update_status(&board, &status);
         }
@@ -286,7 +254,7 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{Board, ChessMove, MoveGen, parse_move};
+    use super::{parse_move, Board, ChessMove, MoveGen};
     use std::str::FromStr;
 
     #[test]
@@ -305,8 +273,7 @@ mod tests {
 
     #[test]
     fn rejects_illegal_moves_without_panicking() {
-        let board = Board::default();
-        assert!(parse_move(&board, "e1e8").is_err());
+        assert!(parse_move(&Board::default(), "e1e8").is_err());
     }
 
     #[test]
