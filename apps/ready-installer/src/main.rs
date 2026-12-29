@@ -12,13 +12,13 @@ use readyos_ui::{install_styles, tr};
 use std::{
     cell::RefCell,
     io::{BufRead, BufReader, Write},
+    os::unix::fs::MetadataExt,
+    path::PathBuf,
     process::{Child, Command, Stdio},
     rc::Rc,
     sync::mpsc::{self, Receiver, Sender},
     thread,
     time::Duration,
-    os::unix::fs::MetadataExt,
-    path::PathBuf,
 };
 use tempfile::NamedTempFile;
 use zeroize::Zeroizing;
@@ -335,18 +335,23 @@ fn user_runtime_dir() -> Result<PathBuf, String> {
     let expected = PathBuf::from(format!("/run/user/{uid}"));
     let configured = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
-        .ok_or_else(|| "XDG_RUNTIME_DIR is not set; a private runtime directory is required.".to_owned())?;
+        .ok_or_else(|| {
+            "XDG_RUNTIME_DIR is not set; a private runtime directory is required.".to_owned()
+        })?;
     if configured != expected {
-        return Err("XDG_RUNTIME_DIR does not match the current user's systemd runtime directory.".to_owned());
+        return Err(
+            "XDG_RUNTIME_DIR does not match the current user's systemd runtime directory."
+                .to_owned(),
+        );
     }
 
     let metadata = std::fs::symlink_metadata(&expected)
         .map_err(|error| format!("Could not inspect the private runtime directory: {error}"))?;
-    if !metadata.file_type().is_dir()
-        || metadata.uid() != uid
-        || metadata.mode() & 0o077 != 0
-    {
-        return Err("The user runtime directory is not private or is not owned by the current user.".to_owned());
+    if !metadata.file_type().is_dir() || metadata.uid() != uid || metadata.mode() & 0o077 != 0 {
+        return Err(
+            "The user runtime directory is not private or is not owned by the current user."
+                .to_owned(),
+        );
     }
     Ok(expected)
 }
