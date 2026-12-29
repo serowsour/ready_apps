@@ -1,0 +1,8 @@
+[package]
+name = "readyos-system"
+version = "0.1.0"
+edition = "2024"
+license = "LicenseRef-ReadyOS-Proprietary"
+description = "Read-only system information and advisory checks for Ready OS"
+
+[dependencies]

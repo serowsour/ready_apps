@@ -2,7 +2,7 @@ use chrono::Local;
 use gtk::glib;
 use gtk::prelude::*;
 use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Label, Orientation};
-use readyos_ui::install_styles;
+use readyos_ui::{install_styles, tr};
 use std::{
     cell::RefCell,
     rc::Rc,
@@ -59,7 +59,7 @@ fn build_ui(app: &Application) {
     root.set_margin_end(26);
     root.add_css_class("ready-window");
 
-    let title = Label::new(Some("Clock"));
+    let title = Label::new(Some(tr("Clock").as_ref()));
     title.add_css_class("ready-eyebrow");
     title.set_halign(gtk::Align::Start);
     root.append(&title);
@@ -69,7 +69,7 @@ fn build_ui(app: &Application) {
     time.set_halign(gtk::Align::Center);
     root.append(&time);
 
-    let date = Label::new(Some("Loading local date…"));
+    let date = Label::new(Some(tr("Loading local date…").as_ref()));
     date.add_css_class("ready-date");
     date.set_halign(gtk::Align::Center);
     root.append(&date);
@@ -77,7 +77,7 @@ fn build_ui(app: &Application) {
     let separator = gtk::Separator::new(Orientation::Horizontal);
     root.append(&separator);
 
-    let stopwatch_title = Label::new(Some("Stopwatch"));
+    let stopwatch_title = Label::new(Some(tr("Stopwatch").as_ref()));
     stopwatch_title.add_css_class("ready-section-title");
     stopwatch_title.set_halign(gtk::Align::Start);
     root.append(&stopwatch_title);
@@ -89,9 +89,9 @@ fn build_ui(app: &Application) {
 
     let actions = GtkBox::new(Orientation::Horizontal, 10);
     actions.set_halign(gtk::Align::Center);
-    let start_button = Button::with_label("Start");
+    let start_button = Button::with_label(tr("Start").as_ref());
     start_button.add_css_class("ready-primary");
-    let reset_button = Button::with_label("Reset");
+    let reset_button = Button::with_label(tr("Reset").as_ref());
     reset_button.add_css_class("ready-secondary");
     actions.append(&start_button);
     actions.append(&reset_button);
@@ -113,7 +113,7 @@ fn build_ui(app: &Application) {
                 stopwatch.is_running()
             };
 
-            button.set_label(if running { "Pause" } else { "Resume" });
+            button.set_label(tr(if running { "Pause" } else { "Resume" }).as_ref());
 
             if running && timer.borrow().is_none() {
                 let state_for_timer = Rc::clone(&state);
@@ -144,26 +144,26 @@ fn build_ui(app: &Application) {
             }
             state.borrow_mut().reset();
             label.set_text("00:00.0");
-            button.set_label("Start");
+            button.set_label(tr("Start").as_ref());
         }
     });
 
     let now = Local::now();
     time.set_text(&now.format("%H:%M:%S").to_string());
-    date.set_text(&now.format("%A, %d %B %Y").to_string());
+    date.set_text(&now.format("%Y-%m-%d").to_string());
 
     let time_label = time.clone();
     let date_label = date.clone();
     glib::timeout_add_seconds_local(1, move || {
         let now = Local::now();
         time_label.set_text(&now.format("%H:%M:%S").to_string());
-        date_label.set_text(&now.format("%A, %d %B %Y").to_string());
+        date_label.set_text(&now.format("%Y-%m-%d").to_string());
         glib::ControlFlow::Continue
     });
 
     let window = ApplicationWindow::builder()
         .application(app)
-        .title("Ready Clock")
+        .title(tr("Ready Clock").as_ref())
         .default_width(520)
         .default_height(520)
         .child(&root)

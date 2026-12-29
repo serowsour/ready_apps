@@ -105,3 +105,75 @@ Ready Apps must not be described as complete or included as a finished default a
 3. each app passes runtime and accessibility checks in Plasma;
 4. destructive/data-loss and malformed-file paths are tested;
 5. the catalog's package versions and minimum OS versions match published signed artifacts.
+
+
+## 2026-12-29 — Rust suite expansion audit
+
+**Scope:** New work on branch `feat/ready-app-suite-phase1`. This is a source review, not a release sign-off.
+
+### New source components
+- `crates/readyos-system`: read-only Linux system snapshot (memory and load average) with advisory recommendations. It does not perform tuning actions.
+- `apps/ready-cli`: read-only `ready status`, `ready doctor`, `ready version` and help commands.
+- `apps/ready-optimizer`: GTK report view over the shared read-only system snapshot.
+- `crates/ready-installer-core`: read-only `lsblk` inventory, parser for machine-readable partition layouts and a conservative no-wipe planning function. It rejects removable/read-only/current-system disks, only accepts GPT plans, requires an existing recognizable ESP on populated disks, and reuses that ESP without formatting it.
+- `apps/ready-installer`: read-only disk inventory view. It is not a full installer and has no partitioning, formatting, encryption execution, bootloader install or recovery executor.
+- `apps/ready-gallery`: adds same-folder image navigation and a 64 MiB input cap. Preview decoding uses a bounded scaled GDK Pixbuf rather than allocating a full-size GTK texture.
+- `apps/ready-chess`: local two-player legal chess moves via the `chess` crate, with move history, undo/restart and queen promotion in the current UI.
+- `apps/ready-gaming-zone`: reads installed XDG desktop entries in the Game category and launches through GIO. It does not run shell commands or download external game installers.
+- `apps/ready-app-store`: prototype source labels; all installation actions remain disabled because the Ready OS signed package repository is not available.
+- `apps/ready-recorder`: explicit WAV capture through `pw-record`, with a visible recording indicator and SIGINT-based stop/finalization.
+- `apps/ready-camera`: explicit PipeWire/GStreamer preview. It currently uses `autovideosink`, so the preview window is provided by GStreamer rather than embedded in the GTK window.
+
+### Review findings and limitations
+- All new components are source prototypes. They have not yet passed the current branch's complete CI in this audit entry.
+- No local Rust compiler, GTK runtime, PipeWire session, camera, QEMU/KVM or Plasma GUI is available here. No local compilation, capture, camera preview, recording, disk operation or visual test is claimed.
+- The installer has no destructive execution path. Its plan generator is not yet a full guided installer and requires more tests for disk topology, GPT edge cases, partition alignment, mountpoint discovery and recovery strategy before any executor is considered.
+- App Store has no signed Ready OS package database, key rotation/revocation model or transaction backend; installation is disabled by design.
+- Optimizer is advice-only; no process killing, service disabling, cache deletion or privileged tuning is implemented.
+- Gallery scales the loaded image to a bounded preview and checks compressed file size, but runtime tests with malformed files and pathological image dimensions are still required.
+- Gaming Zone relies on desktop-entry discovery and must be checked against hidden entries, duplicate IDs, Flatpak exports and launch failures in Plasma.
+- Camera and Recorder need explicit device/portal permission handling, unplug/suspend/device-loss tests, and target-session validation. The current camera preview is not a full camera manager or video recorder.
+- The workspace CI now includes GStreamer development headers. The runtime PipeWire GStreamer plugin is a separate Arch package dependency and is not yet integrated into the live ISO.
+
+### Release gate
+Do not merge these source prototypes as completed end-user applications until the exact PR head passes rustfmt, workspace tests, check, Clippy and desktop-entry validation; Arch package builds and licensing checks are complete; and the apps pass actual Plasma runtime/accessibility tests. Keep installer writes and App Store installs disabled until their separate safety/signature reviews are approved.
+
+
+## 2026-12-29 — Ready Installer implementation follow-up
+
+**Scope:** Rust GTK installation wizard and separate PolicyKit-authorized engine on PR #9. This entry supersedes the earlier "read-only installer UI" description for the current PR branch. It does not change the status of `readyos/main` or the published ISO.
+
+### Implemented source path
+- `crates/ready-installer-core/src/install.rs` adds validated install requests, typed disk-path confirmation, UEFI/GPT plan generation, partition geometry, existing EFI reuse rules, Archinstall configuration generation and user-credential serialization.
+- `inspect_disk_layout` uses machine-readable `parted` output and `lsblk` mountpoint data. A failed `parted` inspection is treated as an unpartitioned disk only if `wipefs --no-act` reports no signatures.
+- `apps/ready-installer/src/main.rs` is now a GTK wizard for disk/free-space selection, user/host identity, locale, keyboard, timezone, optional LUKS2, typed disk confirmation and install progress.
+- `apps/ready-installer/src/bin/ready-installer-engine.rs` is a separate privileged executable. The UI requests it via `pkexec`; the helper validates the requester-owned private request file, re-inspects the exact target layout, checks block-device paths, prepares a selected free-space layout, creates Btrfs subvolumes and optionally LUKS2, then invokes Archinstall using `pre_mounted_config`.
+- `resources/org.readyos.installer.policy` restricts the PolicyKit execution path to `/usr/bin/ready-installer-engine`.
+- The Archinstall package set includes `cryptsetup` for the optional encrypted path. The default configuration uses GRUB, Linux, Plasma, SDDM, Dolphin, Konsole, NetworkManager, PipeWire/WirePlumber and the reviewed base utilities.
+
+### Storage behavior and safety boundaries
+- Only UEFI/GPT is supported. BIOS/MBR, RAID/LVM, multi-disk layouts, automatic partition shrinking and Secure Boot setup are not implemented.
+- On a populated GPT disk, the user must select an exact, currently unallocated region. The installer does not resize or format Windows/NTFS or any other existing data partition.
+- A sufficiently large, unmounted, FAT-recognized EFI System Partition is reused without formatting. If the existing ESP is too small, a new dedicated EFI partition is planned inside the selected free space; the older ESP remains untouched.
+- A truly blank disk may receive a new GPT label only after the no-signature check and typed whole-disk confirmation. A disk with unknown signatures is rejected.
+- The new Ready OS root is Btrfs with `@`, `@home`, `.snapshots`, `@log`, `@pkg` and `@recovery` subvolumes. The recovery subvolume resides on the same physical disk; it is not an external backup and does not protect against disk failure.
+- Optional LUKS2 covers the new Ready OS root partition. The EFI partition remains unencrypted for UEFI boot.
+- Passwords are not placed in process arguments. The helper hashes the user password before passing credentials to Archinstall; request files are mode 0600, scoped to the invoking PolicyKit UID and deleted after the helper reads them. Secret input pipes are closed explicitly so cryptsetup/OpenSSL can finish.
+- The GUI remains unprivileged. The helper re-reads the device topology immediately before storage writes and refuses current-live-system, removable, read-only, mounted or changed-target disks.
+- If installation fails after a partition has been created, the helper unmounts and closes the mapper but does not automatically delete partitions. It reports the failure and leaves recovery to a deliberate follow-up process.
+
+### Validation status at this log entry
+- Earlier CI run #81 failed only at rustfmt; the exact file/line diffs were applied.
+- The latest branch runs #85 and #86 were cancelled by subsequent pushes before unit tests and workspace checks completed.
+- The current exact branch head is scheduled as CI run #87 (ID `52520914499`); no success is claimed yet. Its checks must include formatting, catalog/desktop validation, unit tests, workspace check and Clippy.
+- No local Cargo/GTK runtime, Arch live image, QEMU/KVM, EFI firmware or disposable disk is available in this editing session. No real partition, format, encryption, Archinstall transaction, GRUB install, VM boot or GUI screenshot has been executed.
+- This installer source is not yet packaged into the Ready OS ISO, and `readyos/main` still has no supported installer. Do not treat PR #9 as a publicly installable distribution.
+
+### Release blockers
+1. Exact-head CI must pass formatting, unit tests, `cargo check` and Clippy; failures must be fixed and re-run.
+2. Build an Arch package with a committed `Cargo.lock`; install the binary, desktop file and PolicyKit action in the live image.
+3. Add the live ISO tool dependencies: Archinstall 4.5.x, parted/partprobe, util-linux, dosfstools, Btrfs tools, cryptsetup, OpenSSL and curl.
+4. Test complete, successful and interrupted installs in disposable UEFI QEMU/KVM VMs: blank disk, Windows ESP + unallocated space, small existing ESP, invalid/unknown signatures, low space, encrypted root, mirror outage and process interruption.
+5. Verify the installed target boots via GRUB, can unlock LUKS2, retains existing Windows partitions and has working networking/desktop services.
+6. Implement backup and actual recovery strategy separately. A same-disk Btrfs subvolume must not be presented as a backup.
+7. Only then change the installation status in the main distribution repository or call the ISO installable.

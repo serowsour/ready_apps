@@ -1,0 +1,11 @@
+[package]
+name = "ready-recorder"
+version = "0.1.0"
+edition = "2024"
+license = "LicenseRef-ReadyOS-Proprietary"
+description = "Minimal PipeWire audio recorder for Ready OS"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.11.5" }
+nix = { version = "0.31.3", default-features = false, features = ["process", "signal"] }
+readyos-ui = { path = "../../crates/readyos-ui" }

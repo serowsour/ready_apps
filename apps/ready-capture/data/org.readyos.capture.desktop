@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ready Capture
+Comment=Acquisisci una schermata
+Exec=ready-capture
+Icon=org.readyos.capture
+Terminal=false
+Categories=Graphics;Utility;
+StartupNotify=true

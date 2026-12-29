@@ -1,0 +1,12 @@
+[package]
+name = "ready-gaming-zone"
+version = "0.1.0"
+edition = "2024"
+license = "LicenseRef-ReadyOS-Proprietary"
+description = "Installed games launcher for Ready OS"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.11.5" }
+readyos-ui = { path = "../../crates/readyos-ui" }
+gio = { version = "0.22.11" }
+gio-unix = { version = "0.22.11" }

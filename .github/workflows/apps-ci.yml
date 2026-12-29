@@ -41,7 +41,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             pkg-config libgtk-4-dev libglib2.0-dev libpango1.0-dev \
             libcairo2-dev libgdk-pixbuf-2.0-dev libgraphene-1.0-dev \
-            desktop-file-utils
+            libgstreamer1.0-dev desktop-file-utils
 
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
@@ -53,6 +53,12 @@ jobs:
 
       - name: Validate application catalog
         run: python -m json.tool apps/catalog.json > /dev/null
+
+      - name: Validate translation extractor
+        run: |
+          python -m py_compile scripts/extract_translations.py
+          python scripts/extract_translations.py --output /tmp/readyos-translations-template.json
+          python -m json.tool /tmp/readyos-translations-template.json > /dev/null
 
       - name: Validate desktop entries
         run: |

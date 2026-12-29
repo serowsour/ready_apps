@@ -1,0 +1,203 @@
+{
+  "schema_version": 1,
+  "channel": "source-preview",
+  "repository": "https://github.com/serowsour/ready_apps",
+  "description": "Versioned Ready OS application source manifests. Binary package artifacts and signatures are not published yet.",
+  "apps": [
+    {
+      "id": "ready-settings",
+      "package": "ready-settings",
+      "latest_version": "0.1.0",
+      "latest_package_version": "0.1.0-1",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "manifest": "apps/releases/ready-settings/0.1.0/manifest.json"
+        }
+      ],
+      "installable": false
+    },
+    {
+      "id": "ready-calc",
+      "package": "ready-calc",
+      "latest_version": "0.1.0",
+      "latest_package_version": "0.1.0-1",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "manifest": "apps/releases/ready-calc/0.1.0/manifest.json"
+        }
+      ],
+      "installable": false
+    },
+    {
+      "id": "ready-gallery",
+      "package": "ready-gallery",
+      "latest_version": "0.1.0",
+      "latest_package_version": "0.1.0-1",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "manifest": "apps/releases/ready-gallery/0.1.0/manifest.json"
+        }
+      ],
+      "installable": false
+    },
+    {
+      "id": "ready-notes",
+      "package": "ready-notes",
+      "latest_version": "0.1.0",
+      "latest_package_version": "0.1.0-1",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "manifest": "apps/releases/ready-notes/0.1.0/manifest.json"
+        }
+      ],
+      "installable": false
+    },
+    {
+      "id": "ready-clock",
+      "package": "ready-clock",
+      "latest_version": "0.1.0",
+      "latest_package_version": "0.1.0-1",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "manifest": "apps/releases/ready-clock/0.1.0/manifest.json"
+        }
+      ],
+      "installable": false
+    },
+    {
+      "id": "readyos-update-agent",
+      "package": "readyos-update-agent",
+      "latest_version": "0.1.0",
+      "latest_package_version": "0.1.0-1",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "manifest": "apps/releases/readyos-update-agent/0.1.0/manifest.json"
+        }
+      ],
+      "installable": false
+    },
+    {
+      "id": "ready-capture",
+      "package": "ready-capture",
+      "latest_version": "0.1.0",
+      "latest_package_version": "0.1.0-1",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "manifest": "apps/releases/ready-capture/0.1.0/manifest.json"
+        }
+      ],
+      "installable": false
+    },
+    {
+      "id": "ready-recorder",
+      "package": "ready-recorder",
+      "latest_version": "0.1.0",
+      "latest_package_version": "0.1.0-1",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "manifest": "apps/releases/ready-recorder/0.1.0/manifest.json"
+        }
+      ],
+      "installable": false
+    },
+    {
+      "id": "ready-chess",
+      "package": "ready-chess",
+      "latest_version": "0.1.0",
+      "latest_package_version": "0.1.0-1",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "manifest": "apps/releases/ready-chess/0.1.0/manifest.json"
+        }
+      ],
+      "installable": false
+    },
+    {
+      "id": "ready-optimizer",
+      "package": "ready-optimizer",
+      "latest_version": "0.1.0",
+      "latest_package_version": "0.1.0-1",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "manifest": "apps/releases/ready-optimizer/0.1.0/manifest.json"
+        }
+      ],
+      "installable": false
+    },
+    {
+      "id": "ready-cli",
+      "package": "ready-cli",
+      "latest_version": "0.1.0",
+      "latest_package_version": "0.1.0-1",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "manifest": "apps/releases/ready-cli/0.1.0/manifest.json"
+        }
+      ],
+      "installable": false
+    },
+    {
+      "id": "ready-installer",
+      "package": "ready-installer",
+      "latest_version": "0.1.0",
+      "latest_package_version": "0.1.0-1",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "manifest": "apps/releases/ready-installer/0.1.0/manifest.json"
+        }
+      ],
+      "installable": false
+    },
+    {
+      "id": "ready-app-store",
+      "package": "ready-app-store",
+      "latest_version": "0.1.0",
+      "latest_package_version": "0.1.0-1",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "manifest": "apps/releases/ready-app-store/0.1.0/manifest.json"
+        }
+      ],
+      "installable": false
+    },
+    {
+      "id": "ready-gaming-zone",
+      "package": "ready-gaming-zone",
+      "latest_version": "0.1.0",
+      "latest_package_version": "0.1.0-1",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "manifest": "apps/releases/ready-gaming-zone/0.1.0/manifest.json"
+        }
+      ],
+      "installable": false
+    },
+    {
+      "id": "ready-camera",
+      "package": "ready-camera",
+      "latest_version": "0.1.0",
+      "latest_package_version": "0.1.0-1",
+      "releases": [
+        {
+          "version": "0.1.0",
+          "manifest": "apps/releases/ready-camera/0.1.0/manifest.json"
+        }
+      ],
+      "installable": false
+    }
+  ]
+}

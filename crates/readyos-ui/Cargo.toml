@@ -7,3 +7,6 @@ description = "Shared GTK 4 UI components and style for Ready OS applications"
 
 [dependencies]
 gtk = { package = "gtk4", version = "0.11.5" }
+
+[dependencies.serde_json]
+version = "1.0.157"

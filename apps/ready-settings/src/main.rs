@@ -5,7 +5,7 @@
 
 use gtk::prelude::*;
 use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Image, Label, Orientation};
-use readyos_ui::install_styles;
+use readyos_ui::{install_styles, tr};
 use std::process::Command;
 
 const APP_ID: &str = "org.readyos.settings";
@@ -100,15 +100,17 @@ fn build_ui(app: &Application) {
     header.append(&mark);
 
     let brand = GtkBox::new(Orientation::Vertical, 3);
-    let eyebrow = Label::new(Some("Ready OS"));
+    let eyebrow = Label::new(Some(tr("Ready OS").as_ref()));
     eyebrow.add_css_class("ready-eyebrow");
     eyebrow.set_halign(gtk::Align::Start);
 
-    let title = Label::new(Some("Settings"));
+    let title = Label::new(Some(tr("Settings").as_ref()));
     title.add_css_class("ready-title");
     title.set_halign(gtk::Align::Start);
 
-    let subtitle = Label::new(Some("System preferences and Ready OS controls."));
+    let subtitle = Label::new(Some(
+        tr("System preferences and Ready OS controls.").as_ref(),
+    ));
     subtitle.add_css_class("ready-muted");
     subtitle.set_halign(gtk::Align::Start);
 
@@ -130,7 +132,7 @@ fn build_ui(app: &Application) {
 
     let mut nav_buttons = Vec::with_capacity(SECTIONS.len());
     for (index, section) in SECTIONS.iter().enumerate() {
-        let item = Button::with_label(section.name);
+        let item = Button::with_label(tr(section.name).as_ref());
         item.add_css_class("ready-nav-item");
         if index == 0 {
             item.add_css_class("selected");
@@ -146,21 +148,21 @@ fn build_ui(app: &Application) {
     let card = GtkBox::new(Orientation::Vertical, 14);
     card.add_css_class("ready-card");
 
-    let card_title = Label::new(Some(SECTIONS[0].title));
+    let card_title = Label::new(Some(tr(SECTIONS[0].title).as_ref()));
     card_title.add_css_class("ready-card-title");
     card_title.set_halign(gtk::Align::Start);
 
-    let card_copy = Label::new(Some(SECTIONS[0].description));
+    let card_copy = Label::new(Some(tr(SECTIONS[0].description).as_ref()));
     card_copy.add_css_class("ready-body");
     card_copy.set_halign(gtk::Align::Start);
     card_copy.set_xalign(0.0);
     card_copy.set_wrap(true);
 
-    let open_kde = Button::with_label("Open System Settings");
+    let open_kde = Button::with_label(tr("Open System Settings").as_ref());
     open_kde.add_css_class("ready-primary");
 
     let status = Label::new(Some(
-        "System controls are provided by KDE and native Linux services.",
+        tr("System controls are provided by KDE and native Linux services.").as_ref(),
     ));
     status.add_css_class("ready-muted");
     status.set_halign(gtk::Align::Start);
@@ -168,10 +170,11 @@ fn build_ui(app: &Application) {
 
     let status_for_button = status.clone();
     open_kde.connect_clicked(move |_| match Command::new("systemsettings").spawn() {
-        Ok(_) => status_for_button.set_text("System Settings opened."),
-        Err(error) => {
-            status_for_button.set_text(&format!("Could not open System Settings: {error}"))
-        }
+        Ok(_) => status_for_button.set_text(tr("System Settings opened.").as_ref()),
+        Err(error) => status_for_button.set_text(&format!(
+            "{}: {error}",
+            tr("Could not open System Settings")
+        )),
     });
 
     card.append(&card_title);
@@ -180,7 +183,8 @@ fn build_ui(app: &Application) {
     card.append(&status);
 
     let note = Label::new(Some(
-        "Planned sections stay disabled until their controls are implemented and tested.",
+        tr("Planned sections stay disabled until their controls are implemented and tested.")
+            .as_ref(),
     ));
     note.add_css_class("ready-note");
     note.set_halign(gtk::Align::Start);
@@ -212,25 +216,31 @@ fn build_ui(app: &Application) {
                 }
             }
 
-            card_title.set_text(section.title);
-            card_copy.set_text(section.description);
+            card_title.set_text(tr(section.title).as_ref());
+            card_copy.set_text(tr(section.description).as_ref());
             open_kde.set_sensitive(section.delegates_to_kde);
-            open_kde.set_label(if section.delegates_to_kde {
-                "Open System Settings"
-            } else {
-                "Not available yet"
-            });
-            status.set_text(if section.delegates_to_kde {
-                "Open KDE System Settings for this area."
-            } else {
-                "This section is not implemented yet."
-            });
+            open_kde.set_label(
+                tr(if section.delegates_to_kde {
+                    "Open System Settings"
+                } else {
+                    "Not available yet"
+                })
+                .as_ref(),
+            );
+            status.set_text(
+                tr(if section.delegates_to_kde {
+                    "Open KDE System Settings for this area."
+                } else {
+                    "This section is not implemented yet."
+                })
+                .as_ref(),
+            );
         });
     }
 
     let window = ApplicationWindow::builder()
         .application(app)
-        .title("Ready Settings")
+        .title(tr("Ready Settings").as_ref())
         .default_width(1040)
         .default_height(720)
         .child(&root)

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ready Camera
+Comment=Anteprima della videocamera tramite PipeWire
+Exec=ready-camera
+Icon=camera-photo
+Terminal=false
+Categories=AudioVideo;Video;
+StartupNotify=true

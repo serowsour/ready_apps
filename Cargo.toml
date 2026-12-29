@@ -1,12 +1,23 @@
 [workspace]
 members = [
   "crates/readyos-ui",
+  "crates/readyos-system",
+  "crates/ready-installer-core",
+  "apps/ready-cli",
+  "apps/ready-optimizer",
+  "apps/ready-installer",
   "apps/ready-settings",
   "apps/ready-calc",
   "apps/ready-gallery",
   "apps/ready-notes",
   "apps/ready-clock",
   "apps/readyos-update-agent",
+  "apps/ready-capture",
+  "apps/ready-chess",
+  "apps/ready-app-store",
+  "apps/ready-gaming-zone",
+  "apps/ready-recorder",
+  "apps/ready-camera",
 ]
 resolver = "3"
 

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ready Optimizer
+Comment=Controlla lo stato del sistema e mostra suggerimenti non invasivi
+Exec=ready-optimizer
+Icon=system-run
+Terminal=false
+Categories=System;Utility;
+StartupNotify=true
