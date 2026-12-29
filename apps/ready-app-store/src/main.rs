@@ -21,12 +21,9 @@ impl SourceTrust {
         }
     }
 
-    fn install_allowed(self, signed_ready_repo_available: bool) -> bool {
-        match self {
-            Self::ArchOfficial => true,
-            Self::ReadyOsSigned => signed_ready_repo_available,
-            Self::FlatpakPublisher | Self::CommunityRecipe => false,
-        }
+    fn install_allowed(self) -> bool {
+        let _ = self;
+        false
     }
 }
 
@@ -96,14 +93,14 @@ mod tests {
 
     #[test]
     fn ready_os_install_stays_disabled_without_signed_repository() {
-        assert!(!SourceTrust::ReadyOsSigned.install_allowed(false));
-        assert!(SourceTrust::ReadyOsSigned.install_allowed(true));
+        assert!(!SourceTrust::ReadyOsSigned.install_allowed());
+        assert!(!SourceTrust::ArchOfficial.install_allowed());
     }
 
     #[test]
     fn community_sources_are_never_mislabeled_as_ready_os_official() {
-        assert!(!SourceTrust::CommunityRecipe.install_allowed(true));
-        assert!(!SourceTrust::FlatpakPublisher.install_allowed(true));
+        assert!(!SourceTrust::CommunityRecipe.install_allowed());
+        assert!(!SourceTrust::FlatpakPublisher.install_allowed());
     }
 
     #[test]
