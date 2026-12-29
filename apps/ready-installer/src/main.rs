@@ -8,7 +8,7 @@ use ready_installer_core::{
     DeviceSummary, DiskLayout, FreeSpace, InstallRequest, ReadyOsInstallPlan,
     build_readyos_install_plan, inspect_devices, inspect_disk_layout,
 };
-use readyos_ui::install_styles;
+use readyos_ui::{install_styles, tr};
 use std::{
     cell::RefCell,
     io::{BufRead, BufReader, Write},
@@ -50,11 +50,11 @@ fn device_label(device: &DeviceSummary) -> String {
         format!("{} · {}", device.name, device.model)
     };
     let status = if device.hosts_current_system {
-        " · sistema live"
+        " · live system"
     } else if device.removable {
-        " · rimovibile"
+        " · removable"
     } else if device.read_only {
-        " · sola lettura"
+        " · read-only"
     } else {
         ""
     };
@@ -90,33 +90,33 @@ fn selected_space(layout: &DiskLayout, combo: &ComboBoxText) -> Option<FreeSpace
 
 fn plan_summary(plan: &ReadyOsInstallPlan, encrypted: bool) -> String {
     let efi = if let Some(path) = &plan.reuse_esp {
-        format!("EFI esistente: {path} (verrà riutilizzata senza formattazione)")
+        format!("Existing EFI: {path} (will be reused without formatting)")
     } else {
         let path = plan
             .create_esp
             .as_ref()
             .map(|partition| partition.path.as_str())
             .unwrap_or("non disponibile");
-        format!("Nuova EFI FAT32: {path} (1 GiB)")
+        format!("New FAT32 EFI: {path} (1 GiB)")
     };
     let encryption = if encrypted {
-        "LUKS2 attivo per la partizione Ready OS"
+        "LUKS2 encryption enabled for the Ready OS partition"
     } else {
-        "Partizione Ready OS non cifrata"
+        "Ready OS partition is not encrypted"
     };
     let partition_table = if plan.create_gpt {
-        "Tabella GPT: verrà creata sul disco vuoto selezionato."
+        "GPT partition table: it will be created on the selected blank disk."
     } else {
-        "Tabella GPT esistente: verrà mantenuta."
+        "Existing GPT partition table: it will be kept."
     };
     let efi_note = if plan.create_esp.is_some() && !plan.create_gpt {
-        "La partizione EFI preesistente non verrà modificata."
+        "The existing EFI partition will not be modified."
     } else {
-        "La nuova partizione EFI verrà creata nello spazio libero selezionato."
+        "The new EFI partition will be created in the selected free space."
     };
 
     format!(
-        "Disco: {} · {}\n{}\n{}\n{}\nRoot Btrfs: {} · {}\nLayout: @, @home, @snapshots, @log, @pkg, @recovery\n{}\nBootloader: GRUB · UEFI\n\nLe altre partizioni e lo spazio non selezionato non vengono formattati.",
+        "Disk: {} · {}\n{}\n{}\n{}\nBtrfs root: {} · {}\nLayout: @, @home, @snapshots, @log, @pkg, @recovery\n{}\nBootloader: GRUB · UEFI\n\nOther partitions and unselected space will not be formatted.",
         plan.device,
         format_size(plan.disk_size_bytes),
         partition_table,
@@ -144,7 +144,7 @@ fn load_layout_for_path(
     let Some(device) = device else {
         inventory.borrow_mut().selected_layout = None;
         free_combo.remove_all();
-        summary.set_text("Seleziona un disco disponibile.");
+        summary.set_text(tr("Select an available disk.").as_ref());
         return;
     };
 
@@ -158,16 +158,16 @@ fn load_layout_for_path(
                 free_combo.set_active(Some(0));
             }
             let message = if layout.current_system_disk {
-                "Questo disco contiene il sistema live: non può essere selezionato.".to_owned()
+                "This disk contains the live system and cannot be selected.".to_owned()
             } else if layout.removable {
                 "Supporto rimovibile: non supportato come destinazione.".to_owned()
             } else if layout.read_only {
-                "Disco in sola lettura: non può essere usato.".to_owned()
+                "This disk is read-only and cannot be used.".to_owned()
             } else if layout.free_spaces.is_empty() {
-                "Non è presente spazio non allocato. Ready Installer non ridimensiona partizioni esistenti."
+                "No unallocated space is available. Ready Installer does not resize existing partitions."
                     .to_owned()
             } else {
-                "Scegli una regione di spazio non allocato. Le partizioni esistenti non vengono ridimensionate."
+                "Choose an unallocated region. Existing partitions will not be resized."
                     .to_owned()
             };
             inventory.borrow_mut().selected_layout = Some(layout);
@@ -176,7 +176,7 @@ fn load_layout_for_path(
         Err(error) => {
             inventory.borrow_mut().selected_layout = None;
             free_combo.remove_all();
-            summary.set_text(&format!("Impossibile leggere il layout: {error}"));
+            summary.set_text(&format!("Could not read the disk layout: {error}"));
         }
     }
 }
@@ -201,7 +201,7 @@ fn refresh_inventory(
                 disk_combo.set_active_id(Some(&first.path));
                 load_layout_for_path(&first.path, inventory, free_combo, summary);
             } else {
-                summary.set_text("Nessun disco fisso rilevato.");
+                summary.set_text(tr("No fixed disks were detected.").as_ref());
             }
         }
         Err(error) => {
@@ -219,11 +219,11 @@ fn update_plan_preview(
 ) -> bool {
     let snapshot = inventory.borrow();
     let Some(layout) = snapshot.selected_layout.as_ref() else {
-        summary.set_text("Seleziona un disco valido.");
+        summary.set_text(tr("Select a valid disk.").as_ref());
         return false;
     };
     let Some(space) = selected_space(layout, free_combo) else {
-        summary.set_text("Seleziona uno spazio non allocato.");
+        summary.set_text(tr("Select an unallocated space.").as_ref());
         return false;
     };
 
@@ -258,30 +258,30 @@ fn request_from_form(
 ) -> Result<InstallRequest, String> {
     if !download_consent.is_active() {
         return Err(
-            "Conferma di voler scaricare i pacchetti Arch necessari. Il consumo dati può essere elevato."
+            "Confirm that you want to download the required Arch packages. This may use a significant amount of data.."
                 .to_owned(),
         );
     }
     if !final_confirmation.is_active() {
-        return Err("Conferma la casella di riepilogo prima di procedere.".to_owned());
+        return Err("Confirm the summary checkbox before continuing.".to_owned());
     }
 
     let layout = inventory
         .borrow()
         .selected_layout
         .clone()
-        .ok_or_else(|| "Seleziona un disco disponibile.".to_owned())?;
+        .ok_or_else(|| "Select an available disk.".to_owned())?;
     let space = selected_space(&layout, free_combo)
-        .ok_or_else(|| "Seleziona una regione libera.".to_owned())?;
+        .ok_or_else(|| "Select a free-space region.".to_owned())?;
 
     if confirm_disk.text().trim() != layout.device {
         return Err(format!(
-            "Per autorizzare il disco, scrivi esattamente {} nel campo di conferma.",
+            "To authorize this disk, type {} exactly in the confirmation field.",
             layout.device
         ));
     }
     if password.text() != password_confirm.text() {
-        return Err("Le due password dell'utente non coincidono.".to_owned());
+        return Err("The two user passwords do not match.".to_owned());
     }
     if encrypt.is_active() && encryption_password.text() != encryption_password_confirm.text() {
         return Err("Le due passphrase LUKS2 non coincidono.".to_owned());
@@ -297,15 +297,15 @@ fn request_from_form(
         timezone: timezone
             .active_text()
             .map(|value| value.to_string())
-            .ok_or_else(|| "Seleziona un fuso orario.".to_owned())?,
+            .ok_or_else(|| "Select a time zone.".to_owned())?,
         locale: locale
             .active_text()
             .map(|value| value.to_string())
-            .ok_or_else(|| "Seleziona una lingua.".to_owned())?,
+            .ok_or_else(|| "Select a system language.".to_owned())?,
         keyboard: keyboard
             .active_id()
             .map(|value| value.to_string())
-            .ok_or_else(|| "Seleziona un layout tastiera.".to_owned())?,
+            .ok_or_else(|| "Select a keyboard layout.".to_owned())?,
         password: password.text().to_string(),
         encryption_passphrase: if encrypt.is_active() {
             Some(encryption_password.text().to_string())
@@ -369,12 +369,12 @@ fn start_privileged_install(
 
     let encoded = Zeroizing::new(
         serde_json::to_vec(request)
-            .map_err(|error| format!("Impossibile serializzare la richiesta: {error}"))?,
+            .map_err(|error| format!("Could not serialize the install request: {error}"))?,
     );
     request_file
         .write_all(&encoded)
         .and_then(|_| request_file.as_file().sync_all())
-        .map_err(|error| format!("Impossibile salvare la richiesta: {error}"))?;
+        .map_err(|error| format!("Could not save the install request: {error}"))?;
 
     let mut child = Command::new("pkexec")
         .arg(ENGINE_PATH)
@@ -384,7 +384,7 @@ fn start_privileged_install(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|error| format!("Impossibile richiedere i privilegi amministrativi: {error}"))?;
+        .map_err(|error| format!("Could not request administrator privileges: {error}"))?;
 
     let (sender, receiver) = mpsc::channel();
     if let Some(stdout) = child.stdout.take() {
@@ -406,13 +406,13 @@ fn build_ui(app: &Application) {
     root.set_margin_start(20);
     root.set_margin_end(20);
 
-    let title = Label::new(Some("Ready OS Installer"));
+    let title = Label::new(Some(tr("Ready OS Installer").as_ref()));
     title.add_css_class("title-2");
     title.set_halign(gtk::Align::Start);
     root.append(&title);
 
     let description = Label::new(Some(
-        "Installa Ready OS sul PC. Il programma usa lo spazio non allocato che selezioni e non ridimensiona le partizioni Windows o Linux esistenti.",
+        "Install Ready OS on your PC. The installer uses only the unallocated space you select and does not resize existing Windows or Linux partitions.",
     ));
     description.set_wrap(true);
     description.set_halign(gtk::Align::Start);
@@ -420,7 +420,7 @@ fn build_ui(app: &Application) {
     root.append(&description);
 
     let warning = Label::new(Some(
-        "Richiede avvio UEFI e disco GPT. Non usare il disco contenente il supporto live. Prima di procedere, fai una copia di sicurezza dei dati importanti.",
+        "Requires UEFI boot and a GPT disk. Do not select the disk containing the live media. Back up important data before continuing.",
     ));
     warning.set_wrap(true);
     warning.set_halign(gtk::Align::Start);
@@ -438,13 +438,13 @@ fn build_ui(app: &Application) {
     let free_combo = ComboBoxText::new();
     free_combo.set_hexpand(true);
 
-    let refresh = Button::with_label("Rileva dischi");
+    let refresh = Button::with_label(tr("Rileva dischi").as_ref());
     let username = Entry::new();
-    username.set_text("ready");
-    username.set_placeholder_text(Some("utente"));
+    username.set_text(tr("ready").as_ref());
+    username.set_placeholder_text(Some(tr("utente").as_ref()));
     let hostname = Entry::new();
-    hostname.set_text("ready-pc");
-    hostname.set_placeholder_text(Some("nome-pc"));
+    hostname.set_text(tr("ready-pc").as_ref());
+    hostname.set_placeholder_text(Some(tr("nome-pc").as_ref()));
 
     let timezone = ComboBoxText::new();
     for value in ["Europe/Rome", "Europe/London", "Europe/Berlin", "UTC"] {
@@ -469,35 +469,35 @@ fn build_ui(app: &Application) {
     keyboard.set_active_id(Some("it"));
 
     let password = PasswordEntry::new();
-    password.set_placeholder_text(Some("Almeno 12 caratteri"));
+    password.set_placeholder_text(Some(tr("At least 12 characters").as_ref()));
     let password_confirm = PasswordEntry::new();
-    password_confirm.set_placeholder_text(Some("Ripeti password"));
+    password_confirm.set_placeholder_text(Some(tr("Repeat password").as_ref()));
 
-    let encrypt = CheckButton::with_label("Cifra la partizione Ready OS con LUKS2");
+    let encrypt = CheckButton::with_label(tr("Encrypt the Ready OS partition with LUKS2").as_ref());
     let encryption_password = PasswordEntry::new();
-    encryption_password.set_placeholder_text(Some("Passphrase LUKS2"));
+    encryption_password.set_placeholder_text(Some(tr("LUKS2 passphrase").as_ref()));
     encryption_password.set_sensitive(false);
     let encryption_password_confirm = PasswordEntry::new();
-    encryption_password_confirm.set_placeholder_text(Some("Ripeti passphrase LUKS2"));
+    encryption_password_confirm.set_placeholder_text(Some(tr("Repeat LUKS2 passphrase").as_ref()));
     encryption_password_confirm.set_sensitive(false);
 
     let confirm_disk = Entry::new();
     confirm_disk.set_placeholder_text(Some(
-        "Scrivi il percorso del disco, ad esempio /dev/nvme0n1",
+        "Type the disk path, for example /dev/nvme0n1",
     ));
     let download_consent = CheckButton::with_label(
-        "Accetto di scaricare i pacchetti Arch necessari (il consumo dati può essere elevato).",
+        "I agree to download the required Arch packages (this may use a significant amount of data).",
     );
     let final_confirmation = CheckButton::with_label(
-        "Confermo il disco, lo spazio e le operazioni indicate nel riepilogo.",
+        "I confirm the disk, free space and operations listed in the summary.",
     );
 
-    let summary = Label::new(Some("Rileva i dischi per iniziare."));
+    let summary = Label::new(Some(tr("Scan disks to get started.").as_ref()));
     summary.set_wrap(true);
     summary.set_halign(gtk::Align::Start);
     summary.add_css_class("card");
 
-    let status = Label::new(Some("Pronto"));
+    let status = Label::new(Some(tr("Ready").as_ref()));
     status.set_wrap(true);
     status.set_halign(gtk::Align::Start);
 
@@ -509,43 +509,43 @@ fn build_ui(app: &Application) {
     output.set_vexpand(true);
     output
         .buffer()
-        .set_text("I messaggi dell'installazione appariranno qui.");
+        .set_text(tr("Installation messages will appear here.").as_ref());
 
     let progress_scroll = ScrolledWindow::new();
     progress_scroll.set_vexpand(true);
     progress_scroll.set_min_content_height(120);
     progress_scroll.set_child(Some(&output));
 
-    let install = Button::with_label("Installa Ready OS");
+    let install = Button::with_label(tr("Install Ready OS").as_ref());
     install.add_css_class("suggested-action");
     install.set_sensitive(false);
 
     let mut row = 0;
     for (label_text, widget) in [
         (
-            "Disco di destinazione",
+            "Target disk",
             disk_combo.clone().upcast::<gtk::Widget>(),
         ),
         (
-            "Spazio non allocato",
+            "Unallocated space",
             free_combo.clone().upcast::<gtk::Widget>(),
         ),
-        ("Nome utente", username.clone().upcast::<gtk::Widget>()),
-        ("Nome PC", hostname.clone().upcast::<gtk::Widget>()),
-        ("Fuso orario", timezone.clone().upcast::<gtk::Widget>()),
-        ("Lingua", locale.clone().upcast::<gtk::Widget>()),
-        ("Tastiera", keyboard.clone().upcast::<gtk::Widget>()),
-        ("Password utente", password.clone().upcast::<gtk::Widget>()),
+        ("User name", username.clone().upcast::<gtk::Widget>()),
+        ("Computer name", hostname.clone().upcast::<gtk::Widget>()),
+        ("Time zone", timezone.clone().upcast::<gtk::Widget>()),
+        ("Language", locale.clone().upcast::<gtk::Widget>()),
+        ("Keyboard", keyboard.clone().upcast::<gtk::Widget>()),
+        ("User password", password.clone().upcast::<gtk::Widget>()),
         (
-            "Ripeti password",
+            "Repeat password",
             password_confirm.clone().upcast::<gtk::Widget>(),
         ),
         (
-            "Conferma disco",
+            "Confirm disk",
             confirm_disk.clone().upcast::<gtk::Widget>(),
         ),
     ] {
-        let label = Label::new(Some(label_text));
+        let label = Label::new(Some(tr(label_text).as_ref()));
         label.set_halign(gtk::Align::Start);
         form.attach(&label, 0, row, 1, 1);
         widget.set_hexpand(true);
@@ -567,7 +567,7 @@ fn build_ui(app: &Application) {
     root.append(&download_consent);
     root.append(&final_confirmation);
 
-    let summary_title = Label::new(Some("Riepilogo installazione"));
+    let summary_title = Label::new(Some(tr("Installation summary").as_ref()));
     summary_title.add_css_class("heading");
     summary_title.set_halign(gtk::Align::Start);
     root.append(&summary_title);
@@ -578,7 +578,7 @@ fn build_ui(app: &Application) {
 
     let window = ApplicationWindow::builder()
         .application(app)
-        .title("Ready OS Installer")
+        .title(tr("Ready OS Installer").as_ref())
         .default_width(760)
         .default_height(820)
         .child(&root)
@@ -725,12 +725,12 @@ fn build_ui(app: &Application) {
                     });
                     output
                         .buffer()
-                        .set_text("Richiesta inviata al motore privilegiato.");
-                    status.set_text("Installazione in corso. Non spegnere il PC.");
-                    password.set_text("");
-                    password_confirm.set_text("");
-                    encryption_password.set_text("");
-                    encryption_password_confirm.set_text("");
+                        .set_text(tr("Richiesta inviata al motore privilegiato.").as_ref());
+                    status.set_text(tr("Installation is in progress. Do not turn off your PC.").as_ref());
+                    password.set_text(tr("").as_ref());
+                    password_confirm.set_text(tr("").as_ref());
+                    encryption_password.set_text(tr("").as_ref());
+                    encryption_password_confirm.set_text(tr("").as_ref());
                     install_button.set_sensitive(false);
                     refresh_button.set_sensitive(false);
                     disk_combo.set_sensitive(false);
@@ -769,12 +769,12 @@ fn build_ui(app: &Application) {
                 active.take();
                 if success {
                     poll_status.set_text(
-                        "Ready OS è stato installato. Riavvia il PC e rimuovi il supporto live.",
+                        "Ready OS was installed. Restart your PC and remove the live media.",
                     );
-                    current_set_text(&poll_output, "INSTALLAZIONE COMPLETATA. Riavvia il PC.");
+                    current_set_text(&poll_output, "INSTALLATION COMPLETE. Restart your PC.");
                 } else {
                     poll_status.set_text(
-                        "Installazione non completata. Il motore ha smontato i volumi, ma le partizioni create non vengono eliminate automaticamente.",
+                        "Installation did not complete. The engine unmounted the volumes, but newly created partitions are not removed automatically.",
                     );
                 }
                 poll_install.set_sensitive(true);
@@ -784,7 +784,7 @@ fn build_ui(app: &Application) {
             }
             Ok(None) => {}
             Err(error) => {
-                poll_status.set_text(&format!("Impossibile verificare il processo: {error}"));
+                poll_status.set_text(&format!("Could not monitor the installation process: {error}"));
             }
         }
         glib::ControlFlow::Continue
@@ -796,7 +796,7 @@ fn build_ui(app: &Application) {
         move |_| {
             if running.borrow().is_some() {
                 status.set_text(
-                    "L'installazione è in corso. Non chiudere questa finestra e non spegnere il PC.",
+                    "Installation is in progress. Do not close this window or turn off your PC.",
                 );
                 glib::Propagation::Stop
             } else {
@@ -840,7 +840,7 @@ mod tests {
             hosts_current_system: true,
         };
         let line = device_label(&device);
-        assert!(line.contains("sistema live"));
+        assert!(line.contains("live system"));
         assert!(line.contains("Example SSD"));
         assert!(line.contains("SERIAL-EXAMPLE-001"));
         assert_eq!(format_size(1024 * 1024 * 1024), "1.0 GiB");
