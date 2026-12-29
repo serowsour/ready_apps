@@ -50,8 +50,7 @@ fn run() -> Result<(), String> {
 
     if device.hosts_current_system || device.removable || device.read_only {
         return Err(
-            "The disk became the live system disk, removable media or read-only."
-                .to_owned(),
+            "The disk became the live system disk, removable media or read-only.".to_owned(),
         );
     }
 
@@ -180,7 +179,9 @@ fn read_secure_request(path: &Path) -> Result<InstallRequest, String> {
 
     let mode = metadata.mode() & 0o777;
     if mode & 0o077 != 0 {
-        return Err("The install request contains private data but has unsafe permissions.".to_owned());
+        return Err(
+            "The install request contains private data but has unsafe permissions.".to_owned(),
+        );
     }
 
     if metadata.uid() != requester {
@@ -202,8 +203,7 @@ fn read_secure_request(path: &Path) -> Result<InstallRequest, String> {
         return Err("The install request exceeds the permitted size.".to_owned());
     }
 
-    serde_json::from_str(&text)
-        .map_err(|error| format!("Invalid install request: {error}"))
+    serde_json::from_str(&text).map_err(|error| format!("Invalid install request: {error}"))
 }
 
 fn parse_metered_state(output: &str) -> Option<bool> {
@@ -491,13 +491,11 @@ fn create_partitions(plan: &mut ReadyOsInstallPlan) -> Result<(), String> {
         esp.path = esp_path;
     }
 
-    require_block_device(&plan.root.path).map_err(|_| {
-        "The new Ready OS partition did not appear as a block device.".to_owned()
-    })?;
+    require_block_device(&plan.root.path)
+        .map_err(|_| "The new Ready OS partition did not appear as a block device.".to_owned())?;
     if let Some(esp) = &plan.create_esp {
-        require_block_device(&esp.path).map_err(|_| {
-            "The new EFI partition did not appear as a block device.".to_owned()
-        })?;
+        require_block_device(&esp.path)
+            .map_err(|_| "The new EFI partition did not appear as a block device.".to_owned())?;
     }
 
     Ok(())
@@ -774,9 +772,7 @@ fn write_private_json(path: &Path, value: &serde_json::Value) -> Result<(), Stri
         .create_new(true)
         .mode(0o600)
         .open(path)
-        .map_err(|error| {
-            format!("Could not create a private configuration file: {error}")
-        })?;
+        .map_err(|error| format!("Could not create a private configuration file: {error}"))?;
     file.write_all(&bytes)
         .map_err(|error| format!("Could not write the configuration: {error}"))?;
     file.sync_all()
