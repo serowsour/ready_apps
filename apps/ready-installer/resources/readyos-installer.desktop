@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ready OS Installer
+Comment=Preflight di installazione Ready OS
+Exec=ready-installer
+Icon=system-software-install
+Terminal=false
+Categories=System;Utility;
+StartupNotify=true
