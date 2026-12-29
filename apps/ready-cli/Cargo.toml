@@ -1,0 +1,13 @@
+[package]
+name = "ready-cli"
+version = "0.1.0"
+edition = "2024"
+license = "LicenseRef-ReadyOS-Proprietary"
+description = "Read-only command-line interface for Ready OS"
+
+[[bin]]
+name = "ready"
+path = "src/main.rs"
+
+[dependencies]
+readyos-system = { path = "../../crates/readyos-system" }
