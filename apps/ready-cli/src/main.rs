@@ -23,7 +23,11 @@ fn run(args: &[String]) -> i32 {
                 eprintln!("Usage: ready -S <package>");
                 return 2;
             }
-            match Command::new("ready-app-store").arg("--search").arg(package).spawn() {
+            match Command::new("ready-app-store")
+                .arg("--search")
+                .arg(package)
+                .spawn()
+            {
                 Ok(_) => 0,
                 Err(error) => {
                     eprintln!("Could not open Ready Store: {error}");
@@ -64,7 +68,9 @@ fn run(args: &[String]) -> i32 {
 fn valid_package_name(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 128
-        && value.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"-_.+".contains(&byte))
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_.+".contains(&byte))
 }
 
 fn main() {
