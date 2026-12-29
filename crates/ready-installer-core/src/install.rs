@@ -153,7 +153,7 @@ fn valid_username(value: &str) -> bool {
         && chars.all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_' || ch == '-')
 }
 
-fn valid_hostname(value: &str) -> bool {
+pub fn valid_hostname(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 63
         && value.as_bytes()[0].is_ascii_alphanumeric()
