@@ -49,7 +49,16 @@ fn collect_desktop_files(directory: &Path, depth: usize, output: &mut Vec<PathBu
 }
 
 fn is_game_categories(categories: &str) -> bool {
-    categories.split(';').any(|value| value == "Game")
+    let entries: Vec<_> = categories
+        .split(';')
+        .filter(|value| !value.is_empty())
+        .collect();
+    let restricted_categories = ["Gambling", "Casino", "Betting", "Adult"];
+
+    !entries
+        .iter()
+        .any(|value| restricted_categories.contains(value))
+        && entries.contains(&"Game")
 }
 
 fn installed_games() -> Vec<gio::DesktopAppInfo> {
@@ -168,5 +177,9 @@ mod tests {
         assert!(is_game_categories("Game;"));
         assert!(!is_game_categories("Gaming;Utility;"));
         assert!(!is_game_categories("Utility;"));
+        assert!(!is_game_categories("Game;Gambling;"));
+        assert!(!is_game_categories("Game;Casino;"));
+        assert!(!is_game_categories("Game;Betting;"));
+        assert!(!is_game_categories("Game;Adult;"));
     }
 }
