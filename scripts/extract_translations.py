@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DIRS = (ROOT / "apps", ROOT / "crates")
-TRANSLATION_CALL = re.compile(r'\btr\s*\(\s*("(?:\\\\.|[^"\\\\])*")\s*\)')
+TRANSLATION_CALL = re.compile(r'\btr\s*\(\s*("(?:\\.|[^"\\])*")\s*\)')
 
 
 def extract_messages() -> list[str]:
