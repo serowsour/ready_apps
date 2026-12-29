@@ -1,10 +1,4 @@
-use std::{
-    borrow::Cow,
-    collections::HashMap,
-    fs,
-    path::PathBuf,
-    sync::OnceLock,
-};
+use std::{borrow::Cow, collections::HashMap, fs, path::PathBuf, sync::OnceLock};
 
 static TRANSLATIONS: OnceLock<HashMap<String, String>> = OnceLock::new();
 
@@ -52,9 +46,8 @@ fn load_translations() -> HashMap<String, String> {
         );
     }
 
-    candidates.push(
-        PathBuf::from("/usr/share/readyos/translations").join(format!("{locale}.json")),
-    );
+    candidates
+        .push(PathBuf::from("/usr/share/readyos/translations").join(format!("{locale}.json")));
 
     for path in candidates {
         let Ok(contents) = fs::read_to_string(path) else {
@@ -99,8 +92,10 @@ mod tests {
 
     #[test]
     fn locale_names_are_safe_file_name_components() {
-        assert!(locale_name()
-            .chars()
-            .all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-'));
+        assert!(
+            locale_name()
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-')
+        );
     }
 }
