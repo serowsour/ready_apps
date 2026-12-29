@@ -52,7 +52,7 @@ fn start_recording(path: &Path) -> Result<Child, String> {
 }
 
 fn request_stop(state: &Rc<RefCell<RecorderState>>, status: &Label) {
-    let mut recorder = state.borrow_mut();
+    let recorder = state.borrow();
     let Some(child) = recorder.child.as_ref() else {
         return;
     };
@@ -200,16 +200,17 @@ fn build_ui(app: &Application) {
         };
 
         if let Some((success, path)) = finished {
-            poll_status.set_text(if success {
-                &format!(
+            let message = if success {
+                format!(
                     "Registrazione salvata · {}",
                     path.as_deref()
                         .unwrap_or(Path::new("file sconosciuto"))
                         .display()
                 )
             } else {
-                "La registrazione è terminata con un errore."
-            });
+                "La registrazione è terminata con un errore.".to_owned()
+            };
+            poll_status.set_text(&message);
             record_button.set_sensitive(true);
             stop_button.set_sensitive(false);
         }
