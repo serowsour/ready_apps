@@ -1,10 +1,10 @@
 use gtk::glib;
 use gtk::prelude::*;
-use readyos_ui::{install_styles, tr};
 use gtk::{
     Application, ApplicationWindow, Box as GtkBox, Button, FileChooserAction, FileChooserNative,
     Label, Orientation,
 };
+use readyos_ui::{install_styles, tr};
 use nix::sys::signal::{Signal, kill};
 use nix::unistd::Pid;
 use std::{
