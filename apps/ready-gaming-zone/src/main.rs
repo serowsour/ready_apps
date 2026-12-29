@@ -1,8 +1,8 @@
-use readyos_ui::{install_styles, tr};
 use gtk::gio;
 use gtk::gio::prelude::*;
 use gtk::prelude::*;
 use gtk::{Application, ApplicationWindow, Box as GtkBox, Label, Orientation, ScrolledWindow};
+use readyos_ui::{install_styles, tr};
 use std::{
     collections::BTreeSet,
     fs,
