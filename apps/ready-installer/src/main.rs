@@ -17,6 +17,8 @@ use std::{
     sync::mpsc::{self, Receiver, Sender},
     thread,
     time::Duration,
+    os::unix::fs::MetadataExt,
+    path::PathBuf,
 };
 use tempfile::NamedTempFile;
 use zeroize::Zeroizing;
@@ -328,17 +330,42 @@ fn spawn_reader<R: std::io::Read + Send + 'static>(
     });
 }
 
+fn user_runtime_dir() -> Result<PathBuf, String> {
+    let uid = unsafe { libc::geteuid() };
+    let expected = PathBuf::from(format!("/run/user/{uid}"));
+    let configured = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .ok_or_else(|| "XDG_RUNTIME_DIR is not set; a private runtime directory is required.".to_owned())?;
+    if configured != expected {
+        return Err("XDG_RUNTIME_DIR does not match the current user's systemd runtime directory.".to_owned());
+    }
+
+    let metadata = std::fs::symlink_metadata(&expected)
+        .map_err(|error| format!("Could not inspect the private runtime directory: {error}"))?;
+    if !metadata.file_type().is_dir()
+        || metadata.uid() != uid
+        || metadata.mode() & 0o077 != 0
+    {
+        return Err("The user runtime directory is not private or is not owned by the current user.".to_owned());
+    }
+    Ok(expected)
+}
+
 fn start_privileged_install(
     request: &InstallRequest,
 ) -> Result<(Child, NamedTempFile, Receiver<String>), String> {
+    let runtime_dir = user_runtime_dir()?;
     let mut request_file = tempfile::Builder::new()
         .prefix("readyos-install-")
-        .tempfile_in("/tmp")
-        .map_err(|error| format!("Impossibile creare la richiesta privata: {error}"))?;
-    request_file
+        .tempfile_in(&runtime_dir)
+        .map_err(|error| format!("Could not create the private request: {error}"))?;
+    let metadata = request_file
         .as_file()
-        .set_permissions(std::fs::Permissions::from_mode(0o600))
-        .map_err(|error| format!("Impossibile proteggere la richiesta: {error}"))?;
+        .metadata()
+        .map_err(|error| format!("Could not inspect the private request: {error}"))?;
+    if metadata.uid() != unsafe { libc::geteuid() } || metadata.mode() & 0o077 != 0 {
+        return Err("The private install request has unsafe ownership or permissions.".to_owned());
+    }
 
     let encoded = Zeroizing::new(
         serde_json::to_vec(request)
