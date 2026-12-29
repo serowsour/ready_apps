@@ -279,7 +279,7 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{Board, ChessMove, MoveGen, parse_move};
+    use super::{Board, ChessMove, MoveGen, Square, parse_move};
     use std::str::FromStr;
 
     #[test]
