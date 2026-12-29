@@ -200,9 +200,9 @@ fn existing_efi_partition(layout: &DiskLayout) -> Result<Option<&Partition>, Pla
     }
     if let Some(esp) = esps.first() {
         if esp.size < 256 * MIB {
-            return Err(PlanError(
-                "La partizione EFI esistente è troppo piccola per essere riutilizzata in sicurezza.".to_owned(),
-            ));
+            // Preserve a small existing Windows EFI partition; create a dedicated
+            // Ready OS EFI partition inside the selected unallocated region.
+            return Ok(None);
         }
         if !esp.mounted_at.is_empty() {
             return Err(PlanError(
@@ -243,12 +243,6 @@ pub fn build_readyos_install_plan(
             "Lo spazio selezionato non è più libero su questo disco.".to_owned(),
         ));
     }
-    if selected_space.size < MIN_READY_ROOT_BYTES + ESP_SIZE_BYTES {
-        return Err(PlanError(
-            "Lo spazio libero è insufficiente: servono almeno 41 GiB per il layout iniziale."
-                .to_owned(),
-        ));
-    }
     if selected_space.start < MIB {
         return Err(PlanError(
             "Lo spazio libero selezionato si sovrappone all'area riservata iniziale del disco."
@@ -256,13 +250,23 @@ pub fn build_readyos_install_plan(
         ));
     }
 
+    let sector = layout.sector_size.max(512);
+    let existing_esp = existing_efi_partition(layout)?;
+    let create_esp = existing_esp.is_none();
+    let required_space = MIN_READY_ROOT_BYTES
+        .checked_add(if create_esp { ESP_SIZE_BYTES } else { 0 })
+        .ok_or_else(|| PlanError("Dimensione minima del layout non valida.".to_owned()))?;
+    if selected_space.size < required_space {
+        let minimum_gib = required_space / GIB;
+        return Err(PlanError(format!(
+            "Lo spazio libero è insufficiente: servono almeno {minimum_gib} GiB per il layout selezionato."
+        )));
+    }
+
     let alignment = layout.sector_size.max(MIB);
     let free_end = selected_space
         .end()
         .ok_or_else(|| PlanError("Limite dello spazio libero non valido.".to_owned()))?;
-    let sector = layout.sector_size.max(512);
-    let existing_esp = existing_efi_partition(layout)?;
-    let create_esp = existing_esp.is_none();
 
     let mut next_number = layout
         .partitions
@@ -541,6 +545,23 @@ mod tests {
         let mut layout = windows_layout();
         layout.removable = true;
         assert!(build_readyos_install_plan(&layout, &layout.free_spaces[0]).is_err());
+    }
+
+    #[test]
+    fn creates_a_separate_efi_when_the_existing_windows_esp_is_too_small() {
+        let mut layout = windows_layout();
+        layout.partitions[0].size = 100 * MIB;
+        let plan = build_readyos_install_plan(&layout, &layout.free_spaces[0]).unwrap();
+
+        assert!(plan.create_esp.is_some());
+        assert!(plan.reuse_esp.is_none());
+        assert_eq!(plan.create_esp.as_ref().unwrap().number, 3);
+        assert!(plan.create_esp.as_ref().unwrap().format);
+        assert!(
+            plan.root.start_bytes
+                >= plan.create_esp.as_ref().unwrap().start_bytes
+                    + plan.create_esp.as_ref().unwrap().size_bytes
+        );
     }
 
     #[test]
