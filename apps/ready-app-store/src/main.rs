@@ -610,9 +610,7 @@ mod tests {
         let latest = index.apps[0]
             .releases
             .iter()
-            .max_by(|left, right| {
-                version_parts(&left.version).cmp(&version_parts(&right.version))
-            })
+            .max_by(|left, right| version_parts(&left.version).cmp(&version_parts(&right.version)))
             .unwrap();
         assert_eq!(latest.version, "0.2.0");
     }
