@@ -149,24 +149,51 @@ pub fn inspect_devices() -> Result<Vec<DeviceSummary>, PlanError> {
 
     let text = String::from_utf8(output.stdout)
         .map_err(|_| PlanError("lsblk returned non-UTF-8 output.".to_owned()))?;
-    let rows: Vec<_> = text.lines().filter_map(parse_pairs).collect();
-    let mut mounted_parent_names = std::collections::BTreeSet::new();
+    let rows: Vec<_> = text
+        .lines()
+        .map(parse_pairs)
+        .collect::<Option<Vec<_>>>()
+        .ok_or_else(|| PlanError("lsblk returned malformed key/value output.".to_owned()))?;
+
+    let mut parent_by_name = std::collections::BTreeMap::new();
+    let mut current_mount_nodes = std::collections::BTreeSet::new();
 
     for row in &rows {
-        let mounts = row.get("MOUNTPOINTS").map(String::as_str).unwrap_or("");
-        if mounts.split_whitespace().any(|mount| {
-            matches!(mount, "/" | "/boot" | "/boot/efi" | "/run/archiso/bootmnt")
-        }) {
-            if let Some(parent) = row.get("PKNAME") {
-                mounted_parent_names.insert(parent.clone());
+        if let Some(name) = row.get("NAME") {
+            if let Some(parent) = row.get("PKNAME").filter(|value| !value.is_empty()) {
+                parent_by_name.insert(name.clone(), parent.clone());
             }
-            if row.get("TYPE").is_some_and(|kind| kind == "disk")
-                && let Some(name) = row.get("NAME")
-            {
-                mounted_parent_names.insert(name.clone());
+            let mounts = row.get("MOUNTPOINTS").map(String::as_str).unwrap_or("");
+            if mounts.split_whitespace().any(|mount| {
+                matches!(mount, "/" | "/boot" | "/boot/efi" | "/run/archiso/bootmnt")
+            }) {
+                current_mount_nodes.insert(name.clone());
             }
         }
     }
+
+    let is_current_system_disk = |disk_name: &str| {
+        current_mount_nodes.iter().any(|mount_node| {
+            let mut cursor = Some(mount_node.as_str());
+            let mut visited = std::collections::BTreeSet::new();
+
+            for _ in 0..64 {
+                let Some(name) = cursor else {
+                    return false;
+                };
+                if name == disk_name {
+                    return true;
+                }
+                if !visited.insert(name.to_owned()) {
+                    return true;
+                }
+                cursor = parent_by_name.get(name).map(String::as_str);
+            }
+
+            // An unexpectedly deep block-device chain is treated conservatively.
+            true
+        })
+    };
 
     let mut devices = Vec::new();
     for row in rows {
@@ -193,7 +220,7 @@ pub fn inspect_devices() -> Result<Vec<DeviceSummary>, PlanError> {
             size_bytes,
             removable: parse_bool(row.get("RM")),
             read_only: parse_bool(row.get("RO")),
-            hosts_current_system: mounted_parent_names.contains(&name),
+            hosts_current_system: is_current_system_disk(&name),
         });
     }
 
@@ -530,6 +557,42 @@ mod tests {
             mounted_at: Vec::new(),
         }];
         assert!(build_install_plan(&disk, &disk.free_spaces[0], 16, false).is_err());
+    }
+
+    #[test]
+    fn identifies_the_root_disk_through_device_mapper_layers() {
+        let output = concat!(
+            "NAME=\"nvme0n1\" PATH=\"/dev/nvme0n1\" SIZE=\"500000000000\" TYPE=\"disk\" RO=\"0\" RM=\"0\" MOUNTPOINTS=\"\" MODEL=\"SSD\" PKNAME=\"\"\n",
+            "NAME=\"nvme0n1p2\" PATH=\"/dev/nvme0n1p2\" SIZE=\"499000000000\" TYPE=\"part\" RO=\"0\" RM=\"0\" MOUNTPOINTS=\"\" MODEL=\"\" PKNAME=\"nvme0n1\"\n",
+            "NAME=\"cryptroot\" PATH=\"/dev/mapper/cryptroot\" SIZE=\"490000000000\" TYPE=\"crypt\" RO=\"0\" RM=\"0\" MOUNTPOINTS=\"\" MODEL=\"\" PKNAME=\"nvme0n1p2\"\n",
+            "NAME=\"root\" PATH=\"/dev/mapper/root\" SIZE=\"480000000000\" TYPE=\"lvm\" RO=\"0\" RM=\"0\" MOUNTPOINTS=\"/\" MODEL=\"\" PKNAME=\"cryptroot\"\n",
+            "NAME=\"sdb\" PATH=\"/dev/sdb\" SIZE=\"200000000000\" TYPE=\"disk\" RO=\"0\" RM=\"0\" MOUNTPOINTS=\"\" MODEL=\"Other SSD\" PKNAME=\"\"\n",
+        );
+        let rows: Vec<_> = output.lines().map(parse_pairs).collect::<Option<Vec<_>>>().unwrap();
+        let mut parents = std::collections::BTreeMap::new();
+        let mut mounted = std::collections::BTreeSet::new();
+        for row in &rows {
+            let name = row.get("NAME").unwrap();
+            if let Some(parent) = row.get("PKNAME").filter(|value| !value.is_empty()) {
+                parents.insert(name.clone(), parent.clone());
+            }
+            if row.get("MOUNTPOINTS").is_some_and(|value| value == "/") {
+                mounted.insert(name.clone());
+            }
+        }
+        let ancestor = |disk: &str| {
+            mounted.iter().any(|node| {
+                let mut cursor = Some(node.as_str());
+                for _ in 0..64 {
+                    let Some(name) = cursor else { return false; };
+                    if name == disk { return true; }
+                    cursor = parents.get(name).map(String::as_str);
+                }
+                true
+            })
+        };
+        assert!(ancestor("nvme0n1"));
+        assert!(!ancestor("sdb"));
     }
 
     #[test]
