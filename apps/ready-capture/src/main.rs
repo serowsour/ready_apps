@@ -86,10 +86,7 @@ fn build_ui(app: &Application) {
 }
 
 fn start_capture(window: &ApplicationWindow, status: &Label, mode: CaptureMode) {
-    let child = match Command::new("spectacle")
-        .arg(mode.argument())
-        .spawn()
-    {
+    let child = match Command::new("spectacle").arg(mode.argument()).spawn() {
         Ok(child) => child,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             status.set_text("Spectacle non è installato.");
