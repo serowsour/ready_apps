@@ -17,6 +17,7 @@ members = [
   "apps/ready-app-store",
   "apps/ready-gaming-zone",
   "apps/ready-recorder",
+  "apps/ready-camera",
 ]
 resolver = "3"
 
