@@ -687,8 +687,8 @@ mod tests {
 
 pub mod install;
 pub use install::{
-    InstallRequest, PartitionPlan, ReadyOsInstallPlan, archinstall_config, archinstall_credentials,
-    build_readyos_install_plan, TARGET_MOUNTPOINT,
+    InstallRequest, PartitionPlan, ReadyOsInstallPlan, TARGET_MOUNTPOINT, archinstall_config,
+    archinstall_credentials, build_readyos_install_plan,
 };
 
 /// Inspect one selected disk with parted and attach live mountpoints from lsblk.
