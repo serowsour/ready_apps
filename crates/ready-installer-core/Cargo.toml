@@ -1,0 +1,8 @@
+[package]
+name = "ready-installer-core"
+version = "0.1.0"
+edition = "2024"
+license = "LicenseRef-ReadyOS-Proprietary"
+description = "Read-only disk inspection and conservative Ready OS installation planner"
+
+[dependencies]
