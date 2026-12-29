@@ -304,10 +304,7 @@ pub fn parse_parted_machine(
             let start = parse_bytes(&fields[index - 3])?;
             let size = parse_bytes(&fields[index - 1])?;
             if size > 0 {
-                free_spaces.push(FreeSpace {
-                    start,
-                    size,
-                });
+                free_spaces.push(FreeSpace { start, size });
             }
             continue;
         }
