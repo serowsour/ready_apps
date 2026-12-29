@@ -193,7 +193,9 @@ fn build_ui(app: &Application) {
     for rank in (1..=8).rev() {
         for file in 0..8 {
             let square_text = square_name((b'a' + file) as char, char::from(b'0' + rank));
-            let Some(square) = parse_square(&square_text) else { continue; };
+            let Some(square) = parse_square(&square_text) else {
+                continue;
+            };
             let button = Button::with_label(" ");
             button.set_size_request(58, 58);
             button.set_tooltip_text(Some(&square_text));
