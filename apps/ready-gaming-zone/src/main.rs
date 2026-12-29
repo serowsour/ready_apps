@@ -49,16 +49,23 @@ fn collect_desktop_files(directory: &Path, depth: usize, output: &mut Vec<PathBu
 }
 
 fn is_game_categories(categories: &str) -> bool {
+    const SUPPORTED_CATEGORIES: &[&str] = &[
+        "BoardGame",
+        "LogicGame",
+        "PuzzleGame",
+        "EducationalGame",
+        "KidsGame",
+    ];
+
     let entries: Vec<_> = categories
         .split(';')
         .filter(|value| !value.is_empty())
         .collect();
-    let restricted_categories = ["Gambling", "Casino", "Betting", "Adult"];
 
-    !entries
-        .iter()
-        .any(|value| restricted_categories.contains(value))
-        && entries.contains(&"Game")
+    entries.contains(&"Game")
+        && entries
+            .iter()
+            .any(|category| SUPPORTED_CATEGORIES.contains(category))
 }
 
 fn installed_games() -> Vec<gio::DesktopAppInfo> {
@@ -172,14 +179,15 @@ mod tests {
     use super::is_game_categories;
 
     #[test]
-    fn recognizes_game_category_only_as_a_complete_token() {
-        assert!(is_game_categories("Utility;Game;"));
-        assert!(is_game_categories("Game;"));
+    fn only_lists_supported_board_logic_and_educational_games() {
+        assert!(is_game_categories("Game;BoardGame;"));
+        assert!(is_game_categories("Utility;Game;LogicGame;"));
+        assert!(is_game_categories("Game;PuzzleGame;"));
+        assert!(is_game_categories("Game;EducationalGame;"));
+        assert!(!is_game_categories("Game;"));
         assert!(!is_game_categories("Gaming;Utility;"));
         assert!(!is_game_categories("Utility;"));
-        assert!(!is_game_categories("Game;Gambling;"));
-        assert!(!is_game_categories("Game;Casino;"));
-        assert!(!is_game_categories("Game;Betting;"));
-        assert!(!is_game_categories("Game;Adult;"));
+        assert!(!is_game_categories("Game;CardGame;"));
+        assert!(!is_game_categories("Game;Shooter;"));
     }
 }
