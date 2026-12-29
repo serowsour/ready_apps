@@ -3,7 +3,7 @@ use gtk::{
     Application, ApplicationWindow, Box as GtkBox, Button, FileChooserAction, FileChooserNative,
     Label, MessageDialog, MessageType, Orientation, ScrolledWindow, TextBuffer, TextView,
 };
-use readyos_ui::install_styles;
+use readyos_ui::{install_styles, tr};
 use std::{
     cell::Cell,
     fs::{self, File, OpenOptions},
@@ -33,15 +33,15 @@ fn build_ui(app: &Application) {
     root.set_margin_end(18);
     root.add_css_class("ready-window");
 
-    let title = Label::new(Some("Notes"));
+    let title = Label::new(Some(tr("Notes").as_ref()));
     title.add_css_class("ready-eyebrow");
     title.set_halign(gtk::Align::Start);
     root.append(&title);
 
     let toolbar = GtkBox::new(Orientation::Horizontal, 8);
-    let new_button = Button::with_label("New");
-    let open_button = Button::with_label("Open…");
-    let save_button = Button::with_label("Save As…");
+    let new_button = Button::with_label(tr("New").as_ref());
+    let open_button = Button::with_label(tr("Open…").as_ref());
+    let save_button = Button::with_label(tr("Save As…").as_ref());
     for button in [&new_button, &open_button, &save_button] {
         button.add_css_class("ready-action");
         toolbar.append(button);
@@ -71,14 +71,14 @@ fn build_ui(app: &Application) {
     scroll.add_css_class("ready-editor-frame");
     root.append(&scroll);
 
-    let status = Label::new(Some("New note"));
+    let status = Label::new(Some(tr("New note").as_ref()));
     status.add_css_class("ready-muted");
     status.set_halign(gtk::Align::Start);
     root.append(&status);
 
     let window = ApplicationWindow::builder()
         .application(app)
-        .title("Ready Notes")
+        .title(tr("Ready Notes").as_ref())
         .default_width(920)
         .default_height(700)
         .child(&root)
@@ -97,7 +97,7 @@ fn build_ui(app: &Application) {
             confirm_discard(&window, &dirty, move || {
                 buffer.set_text("");
                 dirty_for_action.set(false);
-                status.set_text("New note — not saved");
+                status.set_text(tr("New note — not saved").as_ref());
             });
         }
     });
@@ -127,11 +127,11 @@ fn build_ui(app: &Application) {
         let status = status.clone();
         move |_| {
             let dialog = FileChooserNative::new(
-                Some("Save note"),
+                Some(tr("Save note").as_ref()),
                 Some(&window),
                 FileChooserAction::Save,
-                Some("Save"),
-                Some("Cancel"),
+                Some(tr("Save").as_ref()),
+                Some(tr("Cancel").as_ref()),
             );
             dialog.set_current_name("Notes.md");
             let buffer = buffer.clone();
@@ -147,12 +147,12 @@ fn build_ui(app: &Application) {
                             match save_note(&path, text.as_str()) {
                                 Ok(()) => {
                                     dirty.set(false);
-                                    status.set_text(&format!("Saved {}", path.display()));
+                                    status.set_text(&format!("{} {}", tr("Saved"), path.display()));
                                 }
                                 Err(error) => status.set_text(&error),
                             }
                         }
-                        None => status.set_text("Choose a local destination to save this note."),
+                        None => status.set_text(tr("Choose a local destination to save this note.").as_ref()),
                     }
                 }
                 chooser.destroy();
@@ -179,11 +179,11 @@ fn confirm_discard(
         .modal(true)
         .message_type(MessageType::Warning)
         .buttons(gtk::ButtonsType::None)
-        .text("Discard unsaved changes?")
-        .secondary_text("The current note has changes that have not been saved.")
+        .text(tr("Discard unsaved changes?").as_ref())
+        .secondary_text(tr("The current note has changes that have not been saved.").as_ref())
         .build();
-    dialog.add_button("Keep editing", gtk::ResponseType::Cancel);
-    dialog.add_button("Discard", gtk::ResponseType::Accept);
+    dialog.add_button(tr("Keep editing").as_ref(), gtk::ResponseType::Cancel);
+    dialog.add_button(tr("Discard").as_ref(), gtk::ResponseType::Accept);
 
     let dirty = Rc::clone(dirty);
     dialog.connect_response(move |dialog, response| {
@@ -203,11 +203,11 @@ fn open_note_dialog(
     dirty: &Rc<Cell<bool>>,
 ) {
     let dialog = FileChooserNative::new(
-        Some("Open note"),
+        Some(tr("Open note").as_ref()),
         Some(parent),
         FileChooserAction::Open,
-        Some("Open"),
-        Some("Cancel"),
+        Some(tr("Open").as_ref()),
+        Some(tr("Cancel").as_ref()),
     );
     let buffer = buffer.clone();
     let status = status.clone();
@@ -221,11 +221,11 @@ fn open_note_dialog(
                     Ok(text) => {
                         buffer.set_text(&text);
                         dirty.set(false);
-                        status.set_text(&format!("Opened {}", path.display()));
+                        status.set_text(&format!("{} {}", tr("Opened"), path.display()));
                     }
                     Err(error) => status.set_text(&error),
                 },
-                None => status.set_text("The selected document is not a local file."),
+                None => status.set_text(tr("The selected document is not a local file.").as_ref()),
             }
         }
         chooser.destroy();
