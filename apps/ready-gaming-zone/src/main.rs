@@ -1,3 +1,4 @@
+use readyos_ui::{install_styles, tr};
 use gtk::gio;
 use gtk::gio::prelude::*;
 use gtk::prelude::*;
@@ -106,6 +107,7 @@ fn installed_games() -> Vec<gio::DesktopAppInfo> {
 }
 
 fn build_ui(app: &Application) {
+    install_styles();
     let root = GtkBox::new(Orientation::Vertical, 10);
     root.set_margin_top(18);
     root.set_margin_bottom(18);
@@ -118,7 +120,7 @@ fn build_ui(app: &Application) {
     root.append(&title);
 
     let explanation = Label::new(Some(
-        "Qui trovi i giochi già installati nel sistema. Ready Gaming Zone non scarica giochi e non esegue script di cataloghi esterni.",
+        "Your installed games appear here. Ready Gaming Zone does not download games or run third-party catalog scripts.",
     ));
     explanation.set_wrap(true);
     explanation.set_halign(gtk::Align::Start);
@@ -129,7 +131,7 @@ fn build_ui(app: &Application) {
     let games = installed_games();
     if games.is_empty() {
         let empty = Label::new(Some(
-            "Nessun gioco installato è stato trovato nei menu applicazione.",
+            "No installed games were found in the application menu.",
         ));
         empty.set_halign(gtk::Align::Start);
         empty.add_css_class("dim-label");
@@ -144,15 +146,15 @@ fn build_ui(app: &Application) {
         label.set_hexpand(true);
         row.append(&label);
 
-        let launch = gtk::Button::with_label("Avvia");
+        let launch = gtk::Button::with_label("Launch");
         let status = Label::new(Some(""));
         status.set_halign(gtk::Align::End);
         let app_info = game.clone();
         let status_label = status.clone();
         launch.connect_clicked(move |_| {
             match app_info.launch(&[], None::<&gio::AppLaunchContext>) {
-                Ok(()) => status_label.set_text("Avvio richiesto"),
-                Err(error) => status_label.set_text(&format!("Avvio non riuscito: {error}")),
+                Ok(()) => status_label.set_text("Launch requested"),
+                Err(error) => status_label.set_text(&format!("Could not launch: {error}")),
             }
         });
         row.append(&launch);
