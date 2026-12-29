@@ -750,17 +750,17 @@ fn configure_btrfs_boot(root_partition: &str, encrypted: bool) -> Result<(), Str
             .ok_or_else(|| "Configurazione HOOKS di mkinitcpio non riconosciuta.".to_owned())?;
 
         let (new_hooks, luks_arguments) = if hooks_line.contains("systemd") {
-            let new_hooks = if hooks_line.split_whitespace().any(|hook| hook == "sd-encrypt") {
+            let new_hooks = if hooks_line
+                .split_whitespace()
+                .any(|hook| hook == "sd-encrypt")
+            {
                 hooks_line.to_owned()
             } else if hooks_line.contains("filesystems") {
                 hooks_line.replacen("filesystems", "sd-encrypt filesystems", 1)
             } else {
                 return Err("Non trovo l'hook filesystems per inserire sd-encrypt.".to_owned());
             };
-            (
-                new_hooks,
-                format!("rd.luks.name=UUID={uuid}={ROOT_MAPPER}"),
-            )
+            (new_hooks, format!("rd.luks.name=UUID={uuid}={ROOT_MAPPER}"))
         } else if hooks_line.contains("udev") {
             let new_hooks = if hooks_line.split_whitespace().any(|hook| hook == "encrypt") {
                 hooks_line.to_owned()
@@ -769,10 +769,7 @@ fn configure_btrfs_boot(root_partition: &str, encrypted: bool) -> Result<(), Str
             } else {
                 return Err("Non trovo l'hook block per inserire encrypt.".to_owned());
             };
-            (
-                new_hooks,
-                format!("cryptdevice=UUID={uuid}:{ROOT_MAPPER}"),
-            )
+            (new_hooks, format!("cryptdevice=UUID={uuid}:{ROOT_MAPPER}"))
         } else {
             return Err(
                 "Gli hook initramfs non usano né systemd né udev; configurazione LUKS non supportata."
@@ -784,9 +781,7 @@ fn configure_btrfs_boot(root_partition: &str, encrypted: bool) -> Result<(), Str
         fs::write(&mkinitcpio_path, updated)
             .map_err(|error| format!("Impossibile aggiornare mkinitcpio.conf: {error}"))?;
 
-        kernel_args = format!(
-            "{luks_arguments} root=/dev/mapper/{ROOT_MAPPER} {kernel_args}"
-        );
+        kernel_args = format!("{luks_arguments} root=/dev/mapper/{ROOT_MAPPER} {kernel_args}");
     }
 
     let grub_path = Path::new(TARGET_MOUNTPOINT).join("etc/default/grub");
