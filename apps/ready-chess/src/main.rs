@@ -1,7 +1,7 @@
 use chess::{Board, BoardStatus, ChessMove, Color, MoveGen, Piece, Square};
 use gtk::prelude::*;
 use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Grid, Label, Orientation};
-use readyos_ui::install_styles;
+use readyos_ui::{install_styles, tr};
 use std::{cell::RefCell, rc::Rc, str::FromStr};
 
 const APP_ID: &str = "org.readyos.chess";
@@ -100,7 +100,7 @@ fn update_status(board: &Board, label: &Label) {
     let status = board_status(board);
     let legal_moves = MoveGen::new_legal(board).len();
     if board.status() == BoardStatus::Ongoing {
-        label.set_text(&format!("{status} · {legal_moves} mosse legali"));
+        label.set_text(&format!("{status} · {legal_moves} legal moves"));
     } else {
         label.set_text(&status);
     }
@@ -121,7 +121,7 @@ fn handle_square(
         None => {
             if game.board.color_on(square) == Some(game.board.side_to_move()) {
                 game.selected = Some(square);
-                status.set_text(&format!("Selezionato {square}. Scegli la destinazione."));
+                status.set_text(&format!("Selected {square}. Choose a destination."));
             }
         }
         Some(from) if from == square => {
@@ -162,10 +162,10 @@ fn handle_square(
                 }
                 Err(_) if game.board.color_on(square) == Some(game.board.side_to_move()) => {
                     game.selected = Some(square);
-                    status.set_text(&format!("Selezionato {square}. Scegli la destinazione."));
+                    status.set_text(&format!("Selected {square}. Choose a destination."));
                 }
                 Err(_) => {
-                    status.set_text("Mossa non legale. Seleziona un'altra destinazione.");
+                    status.set_text("Illegal move. Select another destination.");
                 }
             }
         }
@@ -178,6 +178,7 @@ fn handle_square(
 }
 
 fn build_ui(app: &Application) {
+    install_styles();
     install_styles();
 
     let root = GtkBox::new(Orientation::Vertical, 12);
@@ -226,8 +227,8 @@ fn build_ui(app: &Application) {
     }
 
     let actions = GtkBox::new(Orientation::Horizontal, 8);
-    let undo = Button::with_label("Annulla");
-    let restart = Button::with_label("Nuova partita");
+    let undo = Button::with_label("Undo");
+    let restart = Button::with_label("New game");
     actions.append(&undo);
     actions.append(&restart);
 
