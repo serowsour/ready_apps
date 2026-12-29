@@ -1,5 +1,5 @@
-use gtk::gio;
 use gio::prelude::*;
+use gtk::gio;
 use gio_unix::DesktopAppInfo;
 use gtk::prelude::*;
 use gtk::{Application, ApplicationWindow, Box as GtkBox, Label, Orientation, ScrolledWindow};
