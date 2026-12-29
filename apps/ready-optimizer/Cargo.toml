@@ -1,0 +1,11 @@
+[package]
+name = "ready-optimizer"
+version = "0.1.0"
+edition = "2024"
+license = "LicenseRef-ReadyOS-Proprietary"
+description = "Read-only system health and optimization advice for Ready OS"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.11.5" }
+readyos-ui = { path = "../../crates/readyos-ui" }
+readyos-system = { path = "../../crates/readyos-system" }
