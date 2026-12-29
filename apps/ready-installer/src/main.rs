@@ -167,8 +167,7 @@ fn load_layout_for_path(
                 "No unallocated space is available. Ready Installer does not resize existing partitions."
                     .to_owned()
             } else {
-                "Choose an unallocated region. Existing partitions will not be resized."
-                    .to_owned()
+                "Choose an unallocated region. Existing partitions will not be resized.".to_owned()
             };
             inventory.borrow_mut().selected_layout = Some(layout);
             summary.set_text(&message);
@@ -487,9 +486,7 @@ fn build_ui(app: &Application) {
     encryption_password_confirm.set_sensitive(false);
 
     let confirm_disk = Entry::new();
-    confirm_disk.set_placeholder_text(Some(
-        "Type the disk path, for example /dev/nvme0n1",
-    ));
+    confirm_disk.set_placeholder_text(Some("Type the disk path, for example /dev/nvme0n1"));
     let download_consent = CheckButton::with_label(
         "I agree to download the required Arch packages (this may use a significant amount of data).",
     );
@@ -527,10 +524,7 @@ fn build_ui(app: &Application) {
 
     let mut row = 0;
     for (label_text, widget) in [
-        (
-            "Target disk",
-            disk_combo.clone().upcast::<gtk::Widget>(),
-        ),
+        ("Target disk", disk_combo.clone().upcast::<gtk::Widget>()),
         (
             "Unallocated space",
             free_combo.clone().upcast::<gtk::Widget>(),
@@ -545,10 +539,7 @@ fn build_ui(app: &Application) {
             "Repeat password",
             password_confirm.clone().upcast::<gtk::Widget>(),
         ),
-        (
-            "Confirm disk",
-            confirm_disk.clone().upcast::<gtk::Widget>(),
-        ),
+        ("Confirm disk", confirm_disk.clone().upcast::<gtk::Widget>()),
     ] {
         let label = Label::new(Some(tr(label_text).as_ref()));
         label.set_halign(gtk::Align::Start);
@@ -730,12 +721,14 @@ fn build_ui(app: &Application) {
                     });
                     output
                         .buffer()
-                        .set_text(tr("Richiesta inviata al motore privilegiato.").as_ref());
-                    status.set_text(tr("Installation is in progress. Do not turn off your PC.").as_ref());
-                    password.set_text(tr("").as_ref());
-                    password_confirm.set_text(tr("").as_ref());
-                    encryption_password.set_text(tr("").as_ref());
-                    encryption_password_confirm.set_text(tr("").as_ref());
+                        .set_text(tr("Request sent to the privileged installer engine.").as_ref());
+                    status.set_text(
+                        tr("Installation is in progress. Do not turn off your PC.").as_ref(),
+                    );
+                    password.set_text("");
+                    password_confirm.set_text("");
+                    encryption_password.set_text("");
+                    encryption_password_confirm.set_text("");
                     install_button.set_sensitive(false);
                     refresh_button.set_sensitive(false);
                     disk_combo.set_sensitive(false);
@@ -789,7 +782,9 @@ fn build_ui(app: &Application) {
             }
             Ok(None) => {}
             Err(error) => {
-                poll_status.set_text(&format!("Could not monitor the installation process: {error}"));
+                poll_status.set_text(&format!(
+                    "Could not monitor the installation process: {error}"
+                ));
             }
         }
         glib::ControlFlow::Continue
