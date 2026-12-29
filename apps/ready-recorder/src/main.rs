@@ -20,11 +20,14 @@ const APP_ID: &str = "org.readyos.recorder";
 struct RecorderState {
     child: Option<Child>,
     output_path: Option<PathBuf>,
-    stopping: bool,
 }
 
 fn wav_path(path: &Path) -> PathBuf {
-    if path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("wav")) {
+    if path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("wav"))
+    {
         path.to_owned()
     } else {
         path.with_extension("wav")
@@ -60,7 +63,6 @@ fn request_stop(state: &Rc<RefCell<RecorderState>>, status: &Label) {
 
     match kill(Pid::from_raw(pid), Signal::SIGINT) {
         Ok(()) => {
-            recorder.stopping = true;
             status.set_text("Chiusura del file audio…");
         }
         Err(error) => {
@@ -146,7 +148,6 @@ fn build_ui(app: &Application) {
                                 let mut recorder = state.borrow_mut();
                                 recorder.child = Some(child);
                                 recorder.output_path = Some(actual_path.clone());
-                                recorder.stopping = false;
                                 status.set_text(&format!(
                                     "● Registrazione attiva · {}",
                                     actual_path.display()
@@ -184,14 +185,12 @@ fn build_ui(app: &Application) {
                     Ok(Some(exit)) => {
                         let path = recorder.output_path.take();
                         recorder.child.take();
-                        recorder.stopping = false;
                         Some((exit.success(), path))
                     }
                     Ok(None) => None,
-                    Err(error) => {
+                    Err(_) => {
                         let path = recorder.output_path.take();
                         recorder.child.take();
-                        recorder.stopping = false;
                         Some((false, path))
                     }
                 }
@@ -219,10 +218,13 @@ fn build_ui(app: &Application) {
         let state = Rc::clone(&state);
         move |_| {
             let mut recorder = state.borrow_mut();
-            if let Some(child) = recorder.child.as_ref()
-                && let Ok(pid) = i32::try_from(child.id())
-            {
-                let _ = kill(Pid::from_raw(pid), Signal::SIGINT);
+            if let Some(mut child) = recorder.child.take() {
+                if let Ok(pid) = i32::try_from(child.id()) {
+                    let _ = kill(Pid::from_raw(pid), Signal::SIGINT);
+                }
+                // Wait after SIGINT so pw-record can flush the WAV container footer.
+                let _ = child.wait();
+                recorder.output_path = None;
             }
             glib::Propagation::Proceed
         }
