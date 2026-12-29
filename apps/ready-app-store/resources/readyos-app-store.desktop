@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ready App Store
+Comment=Catalogo applicazioni Ready OS
+Exec=ready-app-store
+Icon=system-software-install
+Terminal=false
+Categories=System;PackageManager;
+StartupNotify=true
