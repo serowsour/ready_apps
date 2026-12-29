@@ -3,7 +3,7 @@ use gtk::{
     Application, ApplicationWindow, Box as GtkBox, Button, FileChooserAction, FileChooserNative,
     FileFilter, Label, Orientation, Picture, ScrolledWindow,
 };
-use readyos_ui::install_styles;
+use readyos_ui::{install_styles, tr};
 use std::{
     cell::{Cell, RefCell},
     fs,
@@ -35,6 +35,7 @@ fn main() {
 
 fn build_ui(app: &Application) {
     install_styles();
+    install_styles();
 
     let root = GtkBox::new(Orientation::Vertical, 10);
     root.set_margin_top(16);
@@ -48,10 +49,10 @@ fn build_ui(app: &Application) {
     root.append(&title);
 
     let toolbar = GtkBox::new(Orientation::Horizontal, 8);
-    let open_button = Button::with_label("Apri immagine…");
+    let open_button = Button::with_label("Open image…");
     let previous_button = Button::with_label("Precedente");
     let next_button = Button::with_label("Successiva");
-    let status = Label::new(Some("Apri un'immagine per iniziare"));
+    let status = Label::new(Some("Open an image to get started."));
     status.set_halign(gtk::Align::Start);
     status.set_hexpand(true);
     status.add_css_class("dim-label");
@@ -63,7 +64,7 @@ fn build_ui(app: &Application) {
 
     let picture = Picture::new();
     picture.set_can_shrink(true);
-    picture.set_alternative_text(Some("Anteprima dell'immagine selezionata"));
+    picture.set_alternative_text(Some("Preview of the selected image"));
 
     let scroller = ScrolledWindow::new();
     scroller.set_hexpand(true);
@@ -89,11 +90,11 @@ fn build_ui(app: &Application) {
     let selected_index = Rc::clone(&current_index);
     open_button.connect_clicked(move |_| {
         let dialog = FileChooserNative::new(
-            Some("Apri immagine"),
+            Some("Open image"),
             Some(&parent),
             FileChooserAction::Open,
-            Some("Apri"),
-            Some("Annulla"),
+            Some("Open"),
+            Some("Undo"),
         );
 
         let filter = FileFilter::new();
@@ -112,7 +113,7 @@ fn build_ui(app: &Application) {
                 && let Some(file) = chooser.file()
             {
                 let Some(path) = file.path() else {
-                    status_label.set_text("Scegli un file salvato sul dispositivo.");
+                    status_label.set_text("Choose a file saved on this device.");
                     chooser.destroy();
                     return;
                 };
@@ -126,7 +127,7 @@ fn build_ui(app: &Application) {
                             load_current(&image_list, &selected_index, &preview, &status_label);
                         } else {
                             status_label
-                                .set_text("Il file selezionato non è un'immagine supportata.");
+                                .set_text("The selected file is not a supported image.");
                         }
                     }
                     Err(error) => status_label.set_text(&error),
@@ -182,15 +183,15 @@ fn is_supported_image(path: &Path) -> bool {
 
 fn list_images_in_parent(selected: &Path) -> Result<Vec<PathBuf>, String> {
     if !selected.is_file() || !is_supported_image(selected) {
-        return Err("Il file selezionato non è un'immagine supportata.".to_owned());
+        return Err("The selected file is not a supported image.".to_owned());
     }
     let parent = selected
         .parent()
-        .ok_or_else(|| "La cartella dell'immagine non è disponibile.".to_owned())?;
+        .ok_or_else(|| "The image folder is unavailable.".to_owned())?;
     let mut paths = Vec::new();
 
     for entry in
-        fs::read_dir(parent).map_err(|error| format!("Impossibile leggere la cartella: {error}"))?
+        fs::read_dir(parent).map_err(|error| format!("Could not read the folder: {error}"))?
     {
         let entry =
             entry.map_err(|error| format!("Errore durante la lettura della cartella: {error}"))?;
@@ -202,7 +203,7 @@ fn list_images_in_parent(selected: &Path) -> Result<Vec<PathBuf>, String> {
 
     paths.sort();
     if paths.is_empty() {
-        return Err("Nessuna immagine supportata in questa cartella.".to_owned());
+        return Err("No supported images were found in this folder.".to_owned());
     }
     Ok(paths)
 }
@@ -216,7 +217,7 @@ fn load_current(
     let path = {
         let paths = images.borrow();
         let Some(path) = paths.get(index.get()) else {
-            status.set_text("Nessuna immagine selezionata.");
+            status.set_text("No image selected.");
             return;
         };
         path.clone()
@@ -244,16 +245,16 @@ fn load_current(
             status.set_text(&format!("{} · {} di {}", name, index.get() + 1, count));
         }
         Err(error) => {
-            status.set_text(&format!("Impossibile decodificare l'immagine: {error}"));
+            status.set_text(&format!("Could not decode the image: {error}"));
         }
     }
 }
 
 fn validate_image_file(path: &Path) -> Result<(), String> {
     let metadata =
-        fs::metadata(path).map_err(|error| format!("Impossibile leggere il file: {error}"))?;
+        fs::metadata(path).map_err(|error| format!("Could not read the file: {error}"))?;
     if !metadata.is_file() {
-        return Err("L'elemento selezionato non è un file regolare.".to_owned());
+        return Err("The selected item is not a regular file.".to_owned());
     }
     if metadata.len() > MAX_IMAGE_BYTES {
         return Err("L'immagine supera il limite di 64 MiB.".to_owned());
