@@ -1,6 +1,6 @@
 use gtk::prelude::*;
 use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Entry, Grid, Label, Orientation};
-use readyos_ui::install_styles;
+use readyos_ui::{install_styles, tr};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -24,7 +24,7 @@ fn build_ui(app: &Application) {
     root.set_margin_end(22);
     root.add_css_class("ready-window");
 
-    let brand = Label::new(Some("Calculator"));
+    let brand = Label::new(Some(tr("Calculator").as_ref()));
     brand.add_css_class("ready-eyebrow");
     brand.set_halign(gtk::Align::Start);
     root.append(&brand);
@@ -38,7 +38,7 @@ fn build_ui(app: &Application) {
     display.set_height_request(76);
     root.append(&display);
 
-    let status = Label::new(Some("Ready for a calculation"));
+    let status = Label::new(Some(tr("Ready for a calculation").as_ref()));
     status.add_css_class("ready-status");
     status.set_halign(gtk::Align::Start);
     root.append(&status);
@@ -78,7 +78,7 @@ fn build_ui(app: &Application) {
     ];
 
     for (label, column, row) in keys {
-        let button = Button::with_label(label);
+        let button = Button::with_label(tr(label).as_ref());
         button.add_css_class("ready-key");
         if ["÷", "×", "−", "+"].contains(&label) {
             button.add_css_class("ready-operator");
@@ -102,7 +102,7 @@ fn build_ui(app: &Application) {
                 expression_state.borrow_mut().clear();
                 just_evaluated_state.set(false);
                 display_widget.set_text("0");
-                status_widget.set_text("Cleared");
+                status_widget.set_text(tr("Cleared").as_ref());
                 return;
             }
 
@@ -114,10 +114,10 @@ fn build_ui(app: &Application) {
                         *expression_state.borrow_mut() = formatted.clone();
                         just_evaluated_state.set(true);
                         display_widget.set_text(&formatted);
-                        status_widget.set_text("Calculation complete");
+                        status_widget.set_text(tr("Calculation complete").as_ref());
                     }
                     Err(message) => {
-                        status_widget.set_text(&message);
+                        status_widget.set_text(tr(&message).as_ref());
                     }
                 }
                 return;
@@ -166,7 +166,7 @@ fn build_ui(app: &Application) {
         grid.attach(&button, column, row, 1, 1);
     }
 
-    let backspace = Button::with_label("⌫");
+    let backspace = Button::with_label(tr("⌫").as_ref());
     backspace.add_css_class("ready-secondary");
     let expression_state = Rc::clone(&expression);
     let just_evaluated_state = Rc::clone(&just_evaluated);
