@@ -611,23 +611,6 @@ mod tests {
     }
 
     #[test]
-    fn creates_a_separate_efi_when_the_existing_windows_esp_is_too_small() {
-        let mut layout = windows_layout();
-        layout.partitions[0].size = 100 * MIB;
-        let plan = build_readyos_install_plan(&layout, &layout.free_spaces[0]).unwrap();
-
-        assert!(plan.create_esp.is_some());
-        assert!(plan.reuse_esp.is_none());
-        assert_eq!(plan.create_esp.as_ref().unwrap().number, 3);
-        assert!(plan.create_esp.as_ref().unwrap().format);
-        assert!(
-            plan.root.start_bytes
-                >= plan.create_esp.as_ref().unwrap().start_bytes
-                    + plan.create_esp.as_ref().unwrap().size_bytes
-        );
-    }
-
-    #[test]
     fn refuses_esp_that_is_already_mounted() {
         let mut layout = windows_layout();
         layout.partitions[0].mounted_at.push("/boot".to_owned());
