@@ -1,7 +1,8 @@
+use gtk::glib;
 use gtk::prelude::*;
 use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Label, Orientation};
 use std::cell::RefCell;
-use std::process::{Child, Command};
+use std::process::Command;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -105,34 +106,32 @@ fn start_capture(window: &ApplicationWindow, status: &Label, mode: CaptureMode) 
     let parent = window.clone();
     let status_label = status.clone();
 
-    gtk::glib::timeout_add_local(Duration::from_millis(150), move || {
-        let finished = {
+    glib::timeout_add_local(Duration::from_millis(150), move || {
+        let (finished, error_message) = {
             let mut slot = child.borrow_mut();
             match slot.as_mut() {
                 Some(process) => match process.try_wait() {
-                    Ok(Some(_)) => {
-                        slot.take();
-                        true
-                    }
-                    Ok(None) => false,
-                    Err(error) => {
-                        status_label.set_text(&format!("Errore durante l'acquisizione: {error}"));
-                        slot.take();
-                        true
-                    }
+                    Ok(Some(_)) => (true, None),
+                    Ok(None) => (false, None),
+                    Err(error) => (true, Some(format!("Errore durante l'acquisizione: {error}"))),
                 },
-                None => true,
+                None => (true, None),
             }
         };
 
         if finished {
+            child.borrow_mut().take();
             parent.present();
-            status_label.set_text("Acquisizione terminata.");
-            gtk::glib::ControlFlow::Break
+            status_label.set_text(
+                error_message
+                    .as_deref()
+                    .unwrap_or("Acquisizione terminata."),
+            );
+            glib::ControlFlow::Break
         } else {
-            gtk::glib::ControlFlow::Continue
+            glib::ControlFlow::Continue
         }
-    });
+    });;
 }
 
 #[cfg(test)]
