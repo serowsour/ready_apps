@@ -40,7 +40,7 @@ fn build_ui(app: &Application) {
     root.set_margin_start(20);
     root.set_margin_end(20);
 
-    let title = Label::new(Some("Acquisisci schermata"));
+    let title = Label::new(Some(tr("Acquisisci schermata").as_ref()));
     title.set_halign(gtk::Align::Start);
     title.add_css_class("title-2");
     root.append(&title);
@@ -53,7 +53,7 @@ fn build_ui(app: &Application) {
     description.add_css_class("dim-label");
     root.append(&description);
 
-    let status = Label::new(Some("Pronto"));
+    let status = Label::new(Some(tr("Pronto").as_ref()));
     status.set_halign(gtk::Align::Start);
     status.add_css_class("dim-label");
 
@@ -91,7 +91,7 @@ fn start_capture(window: &ApplicationWindow, status: &Label, mode: CaptureMode) 
     let child = match Command::new("spectacle").arg(mode.argument()).spawn() {
         Ok(child) => child,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            status.set_text("Spectacle is not installed.");
+            status.set_text(tr("Spectacle is not installed.").as_ref());
             return;
         }
         Err(error) => {
