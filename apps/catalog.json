@@ -25,7 +25,8 @@
       "ready-optimizer",
       "ready-app-store",
       "ready-gaming-zone",
-      "ready-camera"
+      "ready-camera",
+      "ready-cli"
     ]
   },
   "apps": [
@@ -221,7 +222,7 @@
       "id": "ready-camera",
       "name": "Ready Camera",
       "version": "0.1.0",
-      "status": "planned",
+      "status": "prototype",
       "minimum_os_version": "0.1.0",
       "minimum_app_api_version": "0.1.0",
       "package": "ready-camera"
