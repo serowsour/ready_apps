@@ -16,7 +16,7 @@ struct GameState {
 impl Default for GameState {
     fn default() -> Self {
         let board = Board::default();
-        Self { history: vec![board], board, selected: None }
+        Self {\n            history: vec![board],\n            board,\n            selected: None,\n        }
     }
 }
 
@@ -75,10 +75,10 @@ fn render_board(board: &Board, buttons: &[Button]) {
     for rank in (1..=8).rev() {
         for file in 0..8 {
             let square_text = square_name((b'a' + file) as char, char::from(b'0' + rank));
-            let Some(square) = parse_square(&square_text) else { continue; };
+            let Some(square) = parse_square(&square_text) else {\n                continue;\n            };
             let index = usize::from((8 - rank) * 8 + file);
-            let Some(button) = buttons.get(index) else { continue; };
-            let label = board.piece_on(square)
+            let Some(button) = buttons.get(index) else {\n                continue;\n            };
+            let label = board\n                .piece_on(square)
                 .zip(board.color_on(square))
                 .map(|(piece, color)| piece_glyph(piece, color))
                 .unwrap_or(" ");
@@ -104,7 +104,7 @@ fn handle_square(
     status: &Label,
 ) {
     let mut game = state.borrow_mut();
-    if game.board.status() != BoardStatus::Ongoing { return; }
+    if game.board.status() != BoardStatus::Ongoing {\n        return;\n    }
 
     match game.selected {
         None => {
@@ -189,7 +189,7 @@ fn build_ui(app: &Application) {
             let game = Rc::clone(&state);
             let all_buttons = Rc::clone(&buttons);
             let status_label = status.clone();
-            button.connect_clicked(move |_| handle_square(square, &game, &all_buttons, &status_label));
+            button.connect_clicked(move |_| {\n                handle_square(square, &game, &all_buttons, &status_label)\n            });
             buttons.borrow_mut().push(button.clone());
             grid.attach(&button, i32::from(file), i32::from(8 - rank), 1, 1);
         }
@@ -209,7 +209,7 @@ fn build_ui(app: &Application) {
             let mut game = state.borrow_mut();
             if game.history.len() > 1 {
                 game.history.pop();
-                if let Some(previous) = game.history.last().cloned() { game.board = previous; }
+                if let Some(previous) = game.history.last().cloned() {\n                    game.board = previous;\n                }
             }
             game.selected = None;
             let current = game.board;
@@ -254,7 +254,7 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_move, Board, ChessMove, MoveGen};
+    use super::{Board, ChessMove, MoveGen, parse_move};
     use std::str::FromStr;
 
     #[test]
