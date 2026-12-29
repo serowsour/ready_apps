@@ -173,9 +173,9 @@ fn safe_arch_version(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 128
         && value.as_bytes()[0].is_ascii_alphanumeric()
-        && value.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric() || b"._+-:~".contains(&byte)
-        })
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"._+-:~".contains(&byte))
 }
 
 fn is_newer(candidate: &str, installed: &str) -> bool {
