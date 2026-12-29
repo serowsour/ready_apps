@@ -27,7 +27,9 @@ pub fn parse_meminfo(contents: &str) -> Option<MemoryInfo> {
     let mut available_kib = None;
 
     for line in contents.lines() {
-        let (key, value) = line.split_once(':')?;
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
         let amount = value
             .split_whitespace()
             .next()
@@ -174,6 +176,13 @@ mod tests {
     #[test]
     fn rejects_inconsistent_memory_values() {
         assert!(parse_meminfo("MemTotal: 100 kB\nMemAvailable: 200 kB\n").is_none());
+        assert_eq!(
+            parse_meminfo("\nMemTotal: 100 kB\nMemAvailable: 50 kB\n"),
+            Some(MemoryInfo {
+                total_bytes: 102_400,
+                available_bytes: 51_200,
+            })
+        );
     }
 
     #[test]
