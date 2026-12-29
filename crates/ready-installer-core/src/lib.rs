@@ -635,7 +635,6 @@ mod tests {
     }
 }
 
-
 pub mod install;
 pub use install::{
     InstallRequest, PartitionPlan, ReadyOsInstallPlan, archinstall_config, archinstall_credentials,
