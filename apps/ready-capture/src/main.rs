@@ -1,7 +1,7 @@
-use readyos_ui::{install_styles, tr};
 use gtk::glib;
 use gtk::prelude::*;
 use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Label, Orientation};
+use readyos_ui::{install_styles, tr};
 use std::cell::RefCell;
 use std::process::Command;
 use std::rc::Rc;
@@ -124,11 +124,7 @@ fn start_capture(window: &ApplicationWindow, status: &Label, mode: CaptureMode) 
         if finished {
             child.borrow_mut().take();
             parent.present();
-            status_label.set_text(
-                error_message
-                    .as_deref()
-                    .unwrap_or("Capture finished."),
-            );
+            status_label.set_text(error_message.as_deref().unwrap_or("Capture finished."));
             glib::ControlFlow::Break
         } else {
             glib::ControlFlow::Continue
