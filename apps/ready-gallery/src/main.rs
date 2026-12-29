@@ -35,7 +35,6 @@ fn main() {
 
 fn build_ui(app: &Application) {
     install_styles();
-    install_styles();
 
     let root = GtkBox::new(Orientation::Vertical, 10);
     root.set_margin_top(16);
@@ -43,16 +42,16 @@ fn build_ui(app: &Application) {
     root.set_margin_start(16);
     root.set_margin_end(16);
 
-    let title = Label::new(Some("Ready Gallery"));
+    let title = Label::new(Some(tr("Ready Gallery").as_ref()));
     title.add_css_class("title-2");
     title.set_halign(gtk::Align::Start);
     root.append(&title);
 
     let toolbar = GtkBox::new(Orientation::Horizontal, 8);
-    let open_button = Button::with_label("Open image…");
-    let previous_button = Button::with_label("Precedente");
-    let next_button = Button::with_label("Successiva");
-    let status = Label::new(Some("Open an image to get started."));
+    let open_button = Button::with_label(tr("Open image…").as_ref());
+    let previous_button = Button::with_label(tr("Precedente").as_ref());
+    let next_button = Button::with_label(tr("Successiva").as_ref());
+    let status = Label::new(Some(tr("Open an image to get started.").as_ref()));
     status.set_halign(gtk::Align::Start);
     status.set_hexpand(true);
     status.add_css_class("dim-label");
@@ -64,7 +63,7 @@ fn build_ui(app: &Application) {
 
     let picture = Picture::new();
     picture.set_can_shrink(true);
-    picture.set_alternative_text(Some("Preview of the selected image"));
+    picture.set_alternative_text(Some(tr("Preview of the selected image").as_ref()));
 
     let scroller = ScrolledWindow::new();
     scroller.set_hexpand(true);
@@ -90,10 +89,10 @@ fn build_ui(app: &Application) {
     let selected_index = Rc::clone(&current_index);
     open_button.connect_clicked(move |_| {
         let dialog = FileChooserNative::new(
-            Some("Open image"),
+            Some(tr("Open image").as_ref()),
             Some(&parent),
             FileChooserAction::Open,
-            Some("Open"),
+            Some(tr("Open").as_ref()),
             Some("Undo"),
         );
 
@@ -113,7 +112,7 @@ fn build_ui(app: &Application) {
                 && let Some(file) = chooser.file()
             {
                 let Some(path) = file.path() else {
-                    status_label.set_text("Choose a file saved on this device.");
+                    status_label.set_text(tr("Choose a file saved on this device.").as_ref());
                     chooser.destroy();
                     return;
                 };
@@ -127,7 +126,7 @@ fn build_ui(app: &Application) {
                             load_current(&image_list, &selected_index, &preview, &status_label);
                         } else {
                             status_label
-                                .set_text("The selected file is not a supported image.");
+                                .set_text(tr("The selected file is not a supported image.").as_ref());
                         }
                     }
                     Err(error) => status_label.set_text(&error),
@@ -217,7 +216,7 @@ fn load_current(
     let path = {
         let paths = images.borrow();
         let Some(path) = paths.get(index.get()) else {
-            status.set_text("No image selected.");
+            status.set_text(tr("No image selected.").as_ref());
             return;
         };
         path.clone()
