@@ -91,10 +91,8 @@ fn run() -> Result<(), String> {
         println!("Creo la configurazione Ready OS e installo il sistema Arch di base…");
         run_archinstall(&request)?;
 
-        if encrypted {
-            println!("Configuro l'avvio GRUB per il volume LUKS2…");
-            configure_encrypted_boot(&plan.root.path)?;
-        }
+        println!("Configuro GRUB e initramfs per il root Btrfs…");
+        configure_btrfs_boot(&plan.root.path, encrypted)?;
 
         println!(
             "Applico l'identità Ready OS mantenendo l'identificativo Arch per la compatibilità."
@@ -728,41 +726,71 @@ fn write_private_json(path: &Path, value: &serde_json::Value) -> Result<(), Stri
         .map_err(|error| format!("Impossibile sincronizzare la configurazione: {error}"))
 }
 
-fn configure_encrypted_boot(root_partition: &str) -> Result<(), String> {
-    let uuid = command_output("cryptsetup", &["luksUUID", root_partition])?;
-    let uuid = uuid.trim();
-    if uuid.is_empty()
-        || !uuid
-            .bytes()
-            .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
-    {
-        return Err("UUID del volume cifrato non valido.".to_owned());
-    }
+fn configure_btrfs_boot(root_partition: &str, encrypted: bool) -> Result<(), String> {
+    let mut kernel_args = "rootfstype=btrfs rootflags=subvol=@".to_owned();
 
-    let mkinitcpio_path = Path::new(TARGET_MOUNTPOINT).join("etc/mkinitcpio.conf");
-    let mkinitcpio = fs::read_to_string(&mkinitcpio_path)
-        .map_err(|error| format!("Impossibile leggere mkinitcpio.conf: {error}"))?;
-    let hooks_line = mkinitcpio
-        .lines()
-        .find(|line| line.trim_start().starts_with("HOOKS="))
-        .ok_or_else(|| "Configurazione HOOKS di mkinitcpio non riconosciuta.".to_owned())?;
-    let new_hooks = if hooks_line.contains("encrypt") {
-        hooks_line.to_owned()
-    } else if hooks_line.contains("block") {
-        hooks_line.replacen("block", "block encrypt", 1)
-    } else {
-        return Err("Non trovo l'hook block nella configurazione initramfs.".to_owned());
-    };
-    let updated = mkinitcpio.replacen(hooks_line, &new_hooks, 1);
-    fs::write(&mkinitcpio_path, updated)
-        .map_err(|error| format!("Impossibile aggiornare mkinitcpio.conf: {error}"))?;
+    if encrypted {
+        let uuid = command_output("cryptsetup", &["luksUUID", root_partition])?;
+        let uuid = uuid.trim();
+        if uuid.is_empty()
+            || !uuid
+                .bytes()
+                .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
+        {
+            return Err("UUID del volume cifrato non valido.".to_owned());
+        }
+
+        let mkinitcpio_path = Path::new(TARGET_MOUNTPOINT).join("etc/mkinitcpio.conf");
+        let mkinitcpio = fs::read_to_string(&mkinitcpio_path)
+            .map_err(|error| format!("Impossibile leggere mkinitcpio.conf: {error}"))?;
+        let hooks_line = mkinitcpio
+            .lines()
+            .find(|line| line.trim_start().starts_with("HOOKS="))
+            .ok_or_else(|| "Configurazione HOOKS di mkinitcpio non riconosciuta.".to_owned())?;
+
+        let (new_hooks, luks_arguments) = if hooks_line.contains("systemd") {
+            let new_hooks = if hooks_line.split_whitespace().any(|hook| hook == "sd-encrypt") {
+                hooks_line.to_owned()
+            } else if hooks_line.contains("filesystems") {
+                hooks_line.replacen("filesystems", "sd-encrypt filesystems", 1)
+            } else {
+                return Err("Non trovo l'hook filesystems per inserire sd-encrypt.".to_owned());
+            };
+            (
+                new_hooks,
+                format!("rd.luks.name=UUID={uuid}={ROOT_MAPPER}"),
+            )
+        } else if hooks_line.contains("udev") {
+            let new_hooks = if hooks_line.split_whitespace().any(|hook| hook == "encrypt") {
+                hooks_line.to_owned()
+            } else if hooks_line.contains("block") {
+                hooks_line.replacen("block", "block encrypt", 1)
+            } else {
+                return Err("Non trovo l'hook block per inserire encrypt.".to_owned());
+            };
+            (
+                new_hooks,
+                format!("cryptdevice=UUID={uuid}:{ROOT_MAPPER}"),
+            )
+        } else {
+            return Err(
+                "Gli hook initramfs non usano né systemd né udev; configurazione LUKS non supportata."
+                    .to_owned(),
+            );
+        };
+
+        let updated = mkinitcpio.replacen(hooks_line, &new_hooks, 1);
+        fs::write(&mkinitcpio_path, updated)
+            .map_err(|error| format!("Impossibile aggiornare mkinitcpio.conf: {error}"))?;
+
+        kernel_args = format!(
+            "{luks_arguments} root=/dev/mapper/{ROOT_MAPPER} {kernel_args}"
+        );
+    }
 
     let grub_path = Path::new(TARGET_MOUNTPOINT).join("etc/default/grub");
     let grub = fs::read_to_string(&grub_path)
         .map_err(|error| format!("Impossibile leggere la configurazione GRUB: {error}"))?;
-    let kernel_args = format!(
-        "cryptdevice=UUID={uuid}:{ROOT_MAPPER} root=/dev/mapper/{ROOT_MAPPER} rootfstype=btrfs rootflags=subvol=@"
-    );
     let assignment = format!("GRUB_CMDLINE_LINUX=\"{kernel_args}\"");
     let mut replaced = false;
     let mut lines = Vec::new();
@@ -780,14 +808,16 @@ fn configure_encrypted_boot(root_partition: &str) -> Result<(), String> {
     fs::write(&grub_path, lines.join("\n") + "\n")
         .map_err(|error| format!("Impossibile aggiornare GRUB: {error}"))?;
 
-    run_checked(
-        "arch-chroot",
-        &[
-            TARGET_MOUNTPOINT.to_owned(),
-            "mkinitcpio".to_owned(),
-            "-P".to_owned(),
-        ],
-    )?;
+    if encrypted {
+        run_checked(
+            "arch-chroot",
+            &[
+                TARGET_MOUNTPOINT.to_owned(),
+                "mkinitcpio".to_owned(),
+                "-P".to_owned(),
+            ],
+        )?;
+    }
     run_checked(
         "arch-chroot",
         &[
