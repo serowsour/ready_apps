@@ -51,7 +51,7 @@ fn build_ui(app: &Application) {
     output.set_monospace(true);
     output.set_wrap_mode(gtk::WrapMode::WordChar);
     output.set_vexpand(true);
-    output.get_buffer().set_text(&build_report());
+    output.buffer().set_text(&build_report());
 
     let scroll = ScrolledWindow::new();
     scroll.set_vexpand(true);
@@ -68,7 +68,7 @@ fn build_ui(app: &Application) {
 
     refresh.connect_clicked({
         let output = output.clone();
-        move |_| output.get_buffer().set_text(&build_report())
+        move |_| output.buffer().set_text(&build_report())
     });
 
     window.present();
