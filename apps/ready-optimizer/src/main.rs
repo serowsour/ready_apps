@@ -1,5 +1,8 @@
 use gtk::prelude::*;
-use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Label, Orientation, ScrolledWindow, TextView};
+use gtk::{
+    Application, ApplicationWindow, Box as GtkBox, Button, Label, Orientation, ScrolledWindow,
+    TextView,
+};
 use readyos_system::{collect_snapshot, format_report, recommendations};
 use readyos_ui::install_styles;
 
