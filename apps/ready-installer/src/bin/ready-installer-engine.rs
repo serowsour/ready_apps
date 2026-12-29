@@ -26,7 +26,8 @@ fn main() {
 }
 
 fn run() -> Result<(), String> {
-    // SAFETY: geteuid has no preconditions and only reads the effective UID.\n    if unsafe { libc::geteuid() } != 0 {
+    // SAFETY: geteuid has no preconditions and only reads the effective UID.
+    if unsafe { libc::geteuid() } != 0 {
         return Err("The installer engine must be launched through PolicyKit.".to_owned());
     }
 
