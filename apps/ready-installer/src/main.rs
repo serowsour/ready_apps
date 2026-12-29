@@ -56,12 +56,20 @@ fn device_label(device: &DeviceSummary) -> String {
     } else {
         ""
     };
+    let identity = if !device.serial.is_empty() {
+        format!("serial {}", device.serial)
+    } else if !device.wwn.is_empty() {
+        format!("WWN {}", device.wwn)
+    } else {
+        format!("ID {}", device.major_minor)
+    };
     format!(
-        "{} · {}{} · {}",
+        "{} · {}{} · {} · {}",
         device.path,
         format_size(device.size_bytes),
         status,
-        model
+        model,
+        identity
     )
 }
 
@@ -796,6 +804,9 @@ mod tests {
             path: "/dev/sda".to_owned(),
             name: "sda".to_owned(),
             model: "Example SSD".to_owned(),
+            serial: "SERIAL-EXAMPLE-001".to_owned(),
+            wwn: "WWN-EXAMPLE-001".to_owned(),
+            major_minor: "8:0".to_owned(),
             size_bytes: 100 * 1024 * 1024 * 1024,
             removable: false,
             read_only: false,
@@ -804,6 +815,7 @@ mod tests {
         let line = device_label(&device);
         assert!(line.contains("sistema live"));
         assert!(line.contains("Example SSD"));
+        assert!(line.contains("SERIAL-EXAMPLE-001"));
         assert_eq!(format_size(1024 * 1024 * 1024), "1.0 GiB");
     }
 }

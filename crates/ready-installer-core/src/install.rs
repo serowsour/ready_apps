@@ -60,6 +60,11 @@ impl InstallRequest {
                     .to_owned(),
             ));
         }
+        if self.expected_layout.major_minor.trim().is_empty() {
+            return Err(PlanError(
+                "Non è disponibile un identificativo stabile del disco selezionato.".to_owned(),
+            ));
+        }
         if !self.confirm_downloads {
             return Err(PlanError(
                 "Conferma esplicitamente il download dei pacchetti Arch prima di installare Ready OS."
@@ -481,6 +486,9 @@ mod tests {
             table: Some("gpt".to_owned()),
             sector_size: 512,
             model: "Example SSD".to_owned(),
+            serial: "SERIAL-EXAMPLE-001".to_owned(),
+            wwn: "WWN-EXAMPLE-001".to_owned(),
+            major_minor: "8:0".to_owned(),
             partitions: vec![
                 Partition {
                     number: 1,
@@ -555,6 +563,9 @@ mod tests {
             table: None,
             sector_size: 512,
             model: "Blank NVMe".to_owned(),
+            serial: "SERIAL-NVME-001".to_owned(),
+            wwn: "WWN-NVME-001".to_owned(),
+            major_minor: "259:0".to_owned(),
             partitions: Vec::new(),
             free_spaces: vec![FreeSpace {
                 start: MIB,
@@ -621,6 +632,14 @@ mod tests {
         let mut layout = windows_layout();
         layout.partitions[0].mounted_at.push("/boot".to_owned());
         assert!(build_readyos_install_plan(&layout, &layout.free_spaces[0]).is_err());
+    }
+
+    #[test]
+    fn disk_identity_is_part_of_the_revalidated_layout() {
+        let original = windows_layout();
+        let mut replacement = original.clone();
+        replacement.serial = "A-DIFFERENT-DISK".to_owned();
+        assert_ne!(original, replacement);
     }
 
     #[test]

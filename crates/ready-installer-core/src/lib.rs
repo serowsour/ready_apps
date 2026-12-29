@@ -10,6 +10,9 @@ pub struct DeviceSummary {
     pub path: String,
     pub name: String,
     pub model: String,
+    pub serial: String,
+    pub wwn: String,
+    pub major_minor: String,
     pub size_bytes: u64,
     pub removable: bool,
     pub read_only: bool,
@@ -55,6 +58,9 @@ pub struct DiskLayout {
     pub table: Option<String>,
     pub sector_size: u64,
     pub model: String,
+    pub serial: String,
+    pub wwn: String,
+    pub major_minor: String,
     pub partitions: Vec<Partition>,
     pub free_spaces: Vec<FreeSpace>,
     pub removable: bool,
@@ -172,7 +178,7 @@ pub fn inspect_devices() -> Result<Vec<DeviceSummary>, PlanError> {
             "--pairs",
             "--bytes",
             "--output",
-            "NAME,PATH,SIZE,TYPE,RO,RM,MOUNTPOINTS,MODEL,PKNAME",
+            "NAME,PATH,SIZE,TYPE,RO,RM,MOUNTPOINTS,MODEL,PKNAME,SERIAL,WWN,MAJ:MIN",
         ])
         .output()
         .map_err(|error| PlanError(format!("Unable to run lsblk: {error}")))?;
@@ -243,6 +249,24 @@ pub fn inspect_devices() -> Result<Vec<DeviceSummary>, PlanError> {
             name: name.clone(),
             model: row
                 .get("MODEL")
+                .cloned()
+                .unwrap_or_default()
+                .trim()
+                .to_owned(),
+            serial: row
+                .get("SERIAL")
+                .cloned()
+                .unwrap_or_default()
+                .trim()
+                .to_owned(),
+            wwn: row
+                .get("WWN")
+                .cloned()
+                .unwrap_or_default()
+                .trim()
+                .to_owned(),
+            major_minor: row
+                .get("MAJ:MIN")
                 .cloned()
                 .unwrap_or_default()
                 .trim()
@@ -384,6 +408,9 @@ pub fn parse_parted_machine(
         table,
         sector_size,
         model: model.to_owned(),
+        serial: String::new(),
+        wwn: String::new(),
+        major_minor: String::new(),
         partitions,
         free_spaces,
         removable,
@@ -718,6 +745,9 @@ pub fn inspect_disk_layout(device: &DeviceSummary) -> Result<DiskLayout, PlanErr
             table: None,
             sector_size: 512,
             model: device.model.clone(),
+            serial: device.serial.clone(),
+            wwn: device.wwn.clone(),
+            major_minor: device.major_minor.clone(),
             partitions: Vec::new(),
             free_spaces: vec![FreeSpace { start, size }],
             removable: device.removable,
@@ -725,6 +755,10 @@ pub fn inspect_disk_layout(device: &DeviceSummary) -> Result<DiskLayout, PlanErr
             current_system_disk: device.hosts_current_system,
         }
     };
+
+    layout.serial = device.serial.clone();
+    layout.wwn = device.wwn.clone();
+    layout.major_minor = device.major_minor.clone();
 
     let mounts = Command::new("lsblk")
         .args(["--pairs", "--output", "PATH,MOUNTPOINTS"])
