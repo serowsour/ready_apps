@@ -166,3 +166,52 @@ Develop the Ready OS-owned applications as individual Rust projects: image viewe
 - Arch Linux manual `archinstall(1)` dated 2026-09-29 describes `pre_mounted_config` as leaving disks untouched, `manual_partitioning`, the GRUB option and `--dry-run`.
 - Arch Linux package index currently lists archinstall 4.5-1 (GPL-3.0-only); preserve upstream attribution and license obligations.
 - Sources: https://man.archlinux.org/man/archinstall.1 and https://archlinux.org/packages/extra/any/archinstall/
+
+
+## 2026-12-29 — Implementation: Ready Installer installs the OS, not just lists disks
+
+**Branch:** `feat/ready-app-suite-phase1`  **Pull request:** #9 — https://github.com/serowsour/ready_apps/pull/9  **User clarification:** Ready Installer must install Ready OS onto the PC.  **Status:** Source implementation added; CI and runtime/ISO validation pending.
+
+### Files changed
+- `crates/ready-installer-core/Cargo.toml` — added serialization and zeroization dependencies.
+- `crates/ready-installer-core/src/lib.rs` — serializable disk models, live `parted` + `lsblk` inspection, cautious blank-disk fallback and exported install API.
+- `crates/ready-installer-core/src/install.rs` — install request validation; typed disk confirmation; no-wipe GPT/free-space planning; existing ESP reuse; small-ESP alternate plan; Btrfs root geometry; Archinstall pre-mounted config; SHA-512 crypt credentials format; unit tests.
+- `apps/ready-installer/Cargo.toml` — helper dependencies (`serde_json`, `tempfile`, `zeroize`, `libc`).
+- `apps/ready-installer/src/main.rs` — GTK installer wizard, disk/free-space picker, identity/locale/keyboard/timezone controls, optional LUKS2 fields, disk-path confirmation, review checkbox, progress display and active-install close guard.
+- `apps/ready-installer/src/bin/ready-installer-engine.rs` — separate root helper launched through `pkexec`; requester-bound private request file; device/layout revalidation; exact-space partition creation; optional LUKS2; Btrfs subvolumes and mounts; Archinstall deployment; encrypted GRUB/initramfs configuration; Ready OS release branding; cleanup on error.
+- `apps/ready-installer/resources/org.readyos.installer.policy` — dedicated PolicyKit action limited to the exact engine executable.
+- `apps/ready-installer/resources/readyos-installer.desktop` — updated application description.
+- `README.md` and `docs/CODE_AUDIT.md` — updated scope and limitations.
+
+### Installer transaction
+1. User selects a physical GPT disk and a precisely inventoried free-space range.
+2. UI requires the exact disk path to be typed and a final confirmation checkbox.
+3. The UI writes a requester-owned 0600 JSON request in `/tmp` and calls `pkexec` with a fixed helper path and argument vector (no shell interpolation).
+4. The helper checks UEFI, Archinstall 4.5.x, mirror availability and tool dependencies; verifies the request owner; removes the request pathname after reading; and re-reads the disk layout immediately before writing.
+5. On a populated disk, it touches only the selected free range; it never shrinks/formats existing Windows/data partitions. A large existing EFI partition is reused without formatting. A small ESP is kept untouched and a new Ready OS ESP is created in the selected free range.
+6. On a truly blank disk only, it creates GPT after a no-signature `wipefs` check and explicit typed confirmation.
+7. It creates a Btrfs root, the default subvolume layout and optional LUKS2 mapping. It mounts the root and EFI at the target, then gives Archinstall a `pre_mounted_config` so Archinstall does not manage or rewrite the partition table.
+8. Archinstall installs the Arch base and Ready OS KDE package set, then the helper configures optional encrypted boot and changes human-readable OS branding while preserving Arch compatibility identity.
+9. On completion or error, the helper unmounts target filesystems and closes the LUKS mapping. It deliberately does not erase partial partitions after an error.
+
+### Safety/feature limitations
+- Initial supported mode: UEFI + GPT only, one target disk, exact free space only.
+- BIOS/MBR, RAID/LVM, multi-disk, resizing Windows, Secure Boot, network recovery and unattended installs are out of scope.
+- The recovery subvolume is on the same disk; it is not an external backup.
+- The user must back up important data before installing. The prototype does not create or verify an external backup.
+- The new source is not installed into the current Ready OS ISO, has not yet been packaged, and has not run against a real/disposable VM disk in this session.
+- A failed install after partition creation may leave the new Ready OS partitions in place; automatic deletion is intentionally not attempted.
+
+### Validation
+- Run #81 identified rustfmt-only diffs in the wizard, engine and install core; those were corrected against the runner's formatter.
+- Run #85 passed formatter, catalog JSON and desktop-entry checks, then was cancelled while the unit-test step was running.
+- Run #86 was cancelled during setup by a newer source revision.
+- CI run #87 (ID `52520914499`) is queued for branch head `013e61d692f4a752926c83d2d39ad8497ed65820` at the time of this log update. No unit-test, compilation or Clippy result is claimed yet.
+- No local Rust compiler, Archiso environment, GTK desktop, QEMU/KVM, EFI test VM or disposable disk is available in this session. No disk modification, filesystem creation, encryption, install transaction or GRUB boot has been executed.
+
+### Next required work
+- Fix every failure on the exact CI head; do not merge on a formatting-only or partial result.
+- Commit a workspace `Cargo.lock` and a reproducible Arch package recipe.
+- Install the binaries, desktop entry and PolicyKit policy into the Archiso profile; add the required live tool packages.
+- Run the blank-disk, Windows/ESP, small-ESP, LUKS2 and interruption test matrix in disposable UEFI VMs and confirm the installed Ready OS boots.
+- Only after that, update `readyos/docs/INSTALLATION.md` to call the ISO installable. Until then, the main Ready OS ISO remains a live preview, not a supported installer image.
