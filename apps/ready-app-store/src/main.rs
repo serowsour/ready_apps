@@ -58,7 +58,12 @@ fn build_ui(app: &Application) {
         SourceTrust::FlatpakPublisher,
         SourceTrust::CommunityRecipe,
     ] {
-        let row = Label::new(Some(source.label()));
+        let install_status = if source.install_allowed() {
+            "Disponibile"
+        } else {
+            "Installazione disattivata"
+        };
+        let row = Label::new(Some(&format!("{} · {}", source.label(), install_status)));
         row.set_halign(gtk::Align::Start);
         root.append(&row);
     }
