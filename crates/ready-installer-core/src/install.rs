@@ -1,5 +1,6 @@
 use crate::{DiskLayout, FreeSpace, Partition, PlanError, GIB, MIB};
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroize;
 use serde_json::{Value, json};
 
 pub const TARGET_MOUNTPOINT: &str = "/mnt/readyos";
@@ -27,7 +28,7 @@ pub struct ReadyOsInstallPlan {
     pub free_space: FreeSpace,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InstallRequest {
     pub expected_layout: DiskLayout,
     pub selected_space: FreeSpace,
@@ -41,6 +42,15 @@ pub struct InstallRequest {
     pub encryption_passphrase: Option<String>,
 }
 
+impl Drop for InstallRequest {
+    fn drop(&mut self) {
+        self.password.zeroize();
+        if let Some(passphrase) = self.encryption_passphrase.as_mut() {
+            passphrase.zeroize();
+        }
+    }
+}
+
 impl InstallRequest {
     pub fn validate(&self) -> Result<(), PlanError> {
         if self.confirm_disk_path != self.expected_layout.device {
@@ -48,7 +58,7 @@ impl InstallRequest {
                 "Per confermare, inserisci esattamente il percorso del disco selezionato.".to_owned(),
             ));
         }
-        if !valid_username(&self.username) {
+        if !valid_username(&self.username) || self.username == "root" {
             return Err(PlanError(
                 "Il nome utente deve iniziare con una lettera minuscola o '_' e contenere solo lettere, numeri, '_' o '-'.".to_owned(),
             ));
