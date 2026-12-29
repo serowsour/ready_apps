@@ -33,9 +33,7 @@ fn run() -> Result<(), String> {
     let mut request = read_secure_request(&request_path)?;
     let _ = fs::remove_file(&request_path);
 
-    request
-        .validate()
-        .map_err(|error| error.to_string())?;
+    request.validate().map_err(|error| error.to_string())?;
 
     println!("Controllo l'ambiente di installazione…");
     preflight()?;
@@ -50,7 +48,10 @@ fn run() -> Result<(), String> {
     require_block_device(&device.path)?;
 
     if device.hosts_current_system || device.removable || device.read_only {
-        return Err("Il disco è diventato il disco del sistema live, rimovibile o in sola lettura.".to_owned());
+        return Err(
+            "Il disco è diventato il disco del sistema live, rimovibile o in sola lettura."
+                .to_owned(),
+        );
     }
 
     let fresh_layout = inspect_disk_layout(device).map_err(|error| error.to_string())?;
@@ -95,7 +96,9 @@ fn run() -> Result<(), String> {
             configure_encrypted_boot(&plan.root.path)?;
         }
 
-        println!("Applico l'identità Ready OS mantenendo l'identificativo Arch per la compatibilità.");
+        println!(
+            "Applico l'identità Ready OS mantenendo l'identificativo Arch per la compatibilità."
+        );
         brand_installed_system()?;
         Ok::<(), String>(())
     })();
@@ -113,8 +116,12 @@ fn run() -> Result<(), String> {
 
 fn parse_request_argument() -> Result<PathBuf, String> {
     let mut args = env::args_os().skip(1);
-    let flag = args.next().ok_or_else(|| "Parametro --request mancante.".to_owned())?;
-    let path = args.next().ok_or_else(|| "Percorso della richiesta mancante.".to_owned())?;
+    let flag = args
+        .next()
+        .ok_or_else(|| "Parametro --request mancante.".to_owned())?;
+    let path = args
+        .next()
+        .ok_or_else(|| "Percorso della richiesta mancante.".to_owned())?;
     if flag != "--request" || args.next().is_some() {
         return Err("Uso: ready-installer-engine --request /tmp/readyos-install-….json".to_owned());
     }
@@ -139,12 +146,16 @@ fn read_secure_request(path: &Path) -> Result<InstallRequest, String> {
     }
 
     let requester = env::var("PKEXEC_UID")
-        .map_err(|_| "PolicyKit non ha indicato l'utente che ha richiesto l'installazione.".to_owned())?
+        .map_err(|_| {
+            "PolicyKit non ha indicato l'utente che ha richiesto l'installazione.".to_owned()
+        })?
         .parse::<u32>()
         .map_err(|_| "Identificativo utente PolicyKit non valido.".to_owned())?;
 
     if metadata.uid() != requester {
-        return Err("Il file di richiesta non appartiene all'utente che ha avviato l'installer.".to_owned());
+        return Err(
+            "Il file di richiesta non appartiene all'utente che ha avviato l'installer.".to_owned(),
+        );
     }
 
     let text = fs::read_to_string(path)
@@ -417,7 +428,10 @@ fn hash_password(password: &str) -> Result<String, String> {
     fs::File::open("/dev/urandom")
         .and_then(|mut file| file.read_exact(&mut random))
         .map_err(|error| format!("Impossibile generare il sale per la password: {error}"))?;
-    let salt = random.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+    let salt = random
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
 
     let mut child = Command::new("openssl")
         .args(["passwd", "-6", "-salt", &salt, "-stdin"])
@@ -606,9 +620,13 @@ fn run_archinstall(request: &InstallRequest) -> Result<(), String> {
     let status = Command::new("archinstall")
         .args([
             "--config",
-            config_path.to_str().ok_or_else(|| "Percorso configurazione non valido.".to_owned())?,
+            config_path
+                .to_str()
+                .ok_or_else(|| "Percorso configurazione non valido.".to_owned())?,
             "--creds",
-            creds_path.to_str().ok_or_else(|| "Percorso credenziali non valido.".to_owned())?,
+            creds_path
+                .to_str()
+                .ok_or_else(|| "Percorso credenziali non valido.".to_owned())?,
             "--silent",
         ])
         .stdin(Stdio::null())
@@ -618,7 +636,10 @@ fn run_archinstall(request: &InstallRequest) -> Result<(), String> {
         .map_err(|error| format!("Impossibile avviare Archinstall: {error}"))?;
 
     if !status.success() {
-        return Err(format!("Archinstall è terminato con il codice {:?}. Il disco non verrà cancellato automaticamente.", status.code()));
+        return Err(format!(
+            "Archinstall è terminato con il codice {:?}. Il disco non verrà cancellato automaticamente.",
+            status.code()
+        ));
     }
 
     Ok(())
@@ -632,7 +653,9 @@ fn write_private_json(path: &Path, value: &serde_json::Value) -> Result<(), Stri
         .create_new(true)
         .mode(0o600)
         .open(path)
-        .map_err(|error| format!("Impossibile creare un file di configurazione privato: {error}"))?;
+        .map_err(|error| {
+            format!("Impossibile creare un file di configurazione privato: {error}")
+        })?;
     file.write_all(&bytes)
         .map_err(|error| format!("Impossibile scrivere la configurazione: {error}"))?;
     file.sync_all()
@@ -642,7 +665,11 @@ fn write_private_json(path: &Path, value: &serde_json::Value) -> Result<(), Stri
 fn configure_encrypted_boot(root_partition: &str) -> Result<(), String> {
     let uuid = command_output("cryptsetup", &["luksUUID", root_partition])?;
     let uuid = uuid.trim();
-    if uuid.is_empty() || !uuid.bytes().all(|byte| byte.is_ascii_hexdigit() || byte == b'-') {
+    if uuid.is_empty()
+        || !uuid
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
+    {
         return Err("UUID del volume cifrato non valido.".to_owned());
     }
 
@@ -758,11 +785,8 @@ fn brand_installed_system() -> Result<(), String> {
         .map_err(|error| format!("Impossibile aggiornare os-release: {error}"))?;
 
     let ready_release = Path::new(TARGET_MOUNTPOINT).join("etc/readyos-release");
-    fs::write(
-        ready_release,
-        "Ready OS\nArch Linux base\nPlasma desktop\n",
-    )
-    .map_err(|error| format!("Impossibile creare readyos-release: {error}"))?;
+    fs::write(ready_release, "Ready OS\nArch Linux base\nPlasma desktop\n")
+        .map_err(|error| format!("Impossibile creare readyos-release: {error}"))?;
 
     Ok(())
 }
