@@ -114,29 +114,29 @@ pub fn recommendations(snapshot: &SystemSnapshot) -> Vec<String> {
     match &snapshot.memory {
         Some(memory) if memory.available_ratio().is_some_and(|ratio| ratio < 0.10) => {
             advice.push(
-                "La memoria disponibile è bassa. Controlla le applicazioni aperte prima di intervenire."
+                "Available memory is low. Review open applications before making changes."
                     .to_owned(),
             );
         }
         Some(_) => advice
-            .push("La memoria non mostra una pressione critica dai dati disponibili.".to_owned()),
-        None => advice.push("Non è stato possibile leggere i dati della memoria.".to_owned()),
+            .push("Available memory does not show critical pressure in this snapshot.".to_owned()),
+        None => advice.push("Memory information could not be read.".to_owned()),
     }
 
     match snapshot.load_average {
         Some(load) if load[0] > 4.0 => {
             advice.push(
-                "Il carico recente è elevato. Controlla quali attività stanno lavorando."
+                "Recent system load is high. Review which tasks are active."
                     .to_owned(),
             );
         }
         Some(_) => advice
-            .push("Il carico medio non segnala un valore elevato in questa lettura.".to_owned()),
-        None => advice.push("Il carico medio non è disponibile.".to_owned()),
+            .push("Average system load is not elevated in this snapshot.".to_owned()),
+        None => advice.push("Average system load is unavailable.".to_owned()),
     }
 
     advice.push(
-        "Ready Optimizer è in sola lettura: non termina processi, non disabilita servizi e non elimina file."
+        "Ready Optimizer is read-only: it does not stop processes, disable services or delete files."
             .to_owned(),
     );
     advice
@@ -153,11 +153,11 @@ pub fn format_report(snapshot: &SystemSnapshot) -> String {
                 value.total_bytes as f64 / 1024_f64.powi(3)
             )
         })
-        .unwrap_or_else(|| "Non disponibile".to_owned());
+        .unwrap_or_else(|| "Unavailable".to_owned());
     let load = snapshot
         .load_average
         .map(|values| format!("{:.2} / {:.2} / {:.2}", values[0], values[1], values[2]))
-        .unwrap_or_else(|| "Non disponibile".to_owned());
+        .unwrap_or_else(|| "Unavailable".to_owned());
 
     format!(
         "Sistema: {}\nKernel: {}\nArchitettura: {}\nMemoria: {}\nCarico medio (1/5/15 min): {}",
