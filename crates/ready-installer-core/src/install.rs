@@ -1,7 +1,7 @@
-use crate::{DiskLayout, FreeSpace, Partition, PlanError, GIB, MIB};
+use crate::{DiskLayout, FreeSpace, GIB, MIB, Partition, PlanError};
 use serde::{Deserialize, Serialize};
-use zeroize::Zeroize;
 use serde_json::{Value, json};
+use zeroize::Zeroize;
 
 pub const TARGET_MOUNTPOINT: &str = "/mnt/readyos";
 pub const ESP_SIZE_BYTES: u64 = GIB;
@@ -55,7 +55,8 @@ impl InstallRequest {
     pub fn validate(&self) -> Result<(), PlanError> {
         if self.confirm_disk_path != self.expected_layout.device {
             return Err(PlanError(
-                "Per confermare, inserisci esattamente il percorso del disco selezionato.".to_owned(),
+                "Per confermare, inserisci esattamente il percorso del disco selezionato."
+                    .to_owned(),
             ));
         }
         if !valid_username(&self.username) || self.username == "root" {
@@ -68,7 +69,10 @@ impl InstallRequest {
                 "Il nome del PC può contenere lettere, numeri e trattini, senza trattini iniziali o finali.".to_owned(),
             ));
         }
-        if self.password.chars().count() < 12 || self.password.contains('\0') || self.password.contains('\n') {
+        if self.password.chars().count() < 12
+            || self.password.contains('\0')
+            || self.password.contains('\n')
+        {
             return Err(PlanError(
                 "La password dell'utente deve contenere almeno 12 caratteri e non può contenere ritorni a capo.".to_owned(),
             ));
@@ -99,7 +103,11 @@ impl InstallRequest {
                 "Non è consentito installare sul disco del sistema live, su supporti rimovibili o su dischi in sola lettura.".to_owned(),
             ));
         }
-        if !self.expected_layout.free_spaces.contains(&self.selected_space) {
+        if !self
+            .expected_layout
+            .free_spaces
+            .contains(&self.selected_space)
+        {
             return Err(PlanError(
                 "Lo spazio selezionato non corrisponde più all'inventario del disco.".to_owned(),
             ));
@@ -159,7 +167,11 @@ fn align_down(value: u64, alignment: u64) -> Option<u64> {
 
 fn partition_path(device: &str, number: u32) -> String {
     let basename = device.rsplit('/').next().unwrap_or(device);
-    let separator = if basename.chars().last().is_some_and(|ch| ch.is_ascii_digit()) {
+    let separator = if basename
+        .chars()
+        .last()
+        .is_some_and(|ch| ch.is_ascii_digit())
+    {
         "p"
     } else {
         ""
@@ -176,12 +188,14 @@ fn existing_efi_partition(layout: &DiskLayout) -> Result<Option<&Partition>, Pla
 
     if esps.len() > 1 {
         return Err(PlanError(
-            "Sono state trovate più partizioni EFI. La selezione manuale non è ancora supportata.".to_owned(),
+            "Sono state trovate più partizioni EFI. La selezione manuale non è ancora supportata."
+                .to_owned(),
         ));
     }
     if !layout.partitions.is_empty() && esps.is_empty() {
         return Err(PlanError(
-            "Il disco contiene partizioni ma non una EFI System Partition riconoscibile.".to_owned(),
+            "Il disco contiene partizioni ma non una EFI System Partition riconoscibile."
+                .to_owned(),
         ));
     }
     if let Some(esp) = esps.first() {
@@ -231,12 +245,14 @@ pub fn build_readyos_install_plan(
     }
     if selected_space.size < MIN_READY_ROOT_BYTES + ESP_SIZE_BYTES {
         return Err(PlanError(
-            "Lo spazio libero è insufficiente: servono almeno 41 GiB per il layout iniziale.".to_owned(),
+            "Lo spazio libero è insufficiente: servono almeno 41 GiB per il layout iniziale."
+                .to_owned(),
         ));
     }
     if selected_space.start < MIB {
         return Err(PlanError(
-            "Lo spazio libero selezionato si sovrappone all'area riservata iniziale del disco.".to_owned(),
+            "Lo spazio libero selezionato si sovrappone all'area riservata iniziale del disco."
+                .to_owned(),
         ));
     }
 
@@ -278,17 +294,21 @@ pub fn build_readyos_install_plan(
         .as_ref()
         .map(|esp| esp.start_bytes.saturating_add(esp.size_bytes))
         .unwrap_or(selected_space.start);
-    let root_start = align_up(root_start_unaligned, alignment)
-        .ok_or_else(|| PlanError("Allineamento della partizione di sistema non valido.".to_owned()))?;
+    let root_start = align_up(root_start_unaligned, alignment).ok_or_else(|| {
+        PlanError("Allineamento della partizione di sistema non valido.".to_owned())
+    })?;
     let last_usable_byte = free_end
         .checked_sub(sector)
         .ok_or_else(|| PlanError("Spazio libero troppo piccolo.".to_owned()))?;
-    let root_end = align_down(last_usable_byte, sector)
-        .ok_or_else(|| PlanError("Allineamento della partizione di sistema non valido.".to_owned()))?;
+    let root_end = align_down(last_usable_byte, sector).ok_or_else(|| {
+        PlanError("Allineamento della partizione di sistema non valido.".to_owned())
+    })?;
     let root_size = root_end
         .checked_sub(root_start)
         .and_then(|size| size.checked_add(sector))
-        .ok_or_else(|| PlanError("Dimensione della partizione di sistema non valida.".to_owned()))?;
+        .ok_or_else(|| {
+            PlanError("Dimensione della partizione di sistema non valida.".to_owned())
+        })?;
 
     if root_size < MIN_READY_ROOT_BYTES {
         return Err(PlanError(
@@ -415,7 +435,7 @@ mod tests {
         InstallRequest, archinstall_config, archinstall_credentials, build_readyos_install_plan,
         valid_hostname, valid_username,
     };
-    use crate::{DiskLayout, FreeSpace, Partition, GIB, MIB};
+    use crate::{DiskLayout, FreeSpace, GIB, MIB, Partition};
 
     fn windows_layout() -> DiskLayout {
         DiskLayout {
@@ -558,13 +578,16 @@ mod tests {
         let layout = windows_layout();
         let req = request(layout.clone(), layout.free_spaces[0].clone());
         let config = archinstall_config(&req).unwrap();
-        assert_eq!(
-            config["disk_config"]["config_type"],
-            "pre_mounted_config"
-        );
+        assert_eq!(config["disk_config"]["config_type"], "pre_mounted_config");
         assert_eq!(config["disk_config"]["mountpoint"], "/mnt/readyos");
         assert_eq!(config["bootloader_config"]["bootloader"], "grub");
-        assert!(config["packages"].as_array().unwrap().iter().any(|value| value == "plasma-meta"));
+        assert!(
+            config["packages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|value| value == "plasma-meta")
+        );
         assert!(config["disk_config"].get("device_modifications").is_none());
     }
 
