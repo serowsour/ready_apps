@@ -160,7 +160,7 @@ fn load_layout_for_path(
             let message = if layout.current_system_disk {
                 "This disk contains the live system and cannot be selected.".to_owned()
             } else if layout.removable {
-                "Supporto rimovibile: non supportato come destinazione.".to_owned()
+                "Removable media is not supported as an installation target.".to_owned()
             } else if layout.read_only {
                 "This disk is read-only and cannot be used.".to_owned()
             } else if layout.free_spaces.is_empty() {
@@ -205,7 +205,7 @@ fn refresh_inventory(
         }
         Err(error) => {
             inventory.borrow_mut().devices.clear();
-            summary.set_text(&format!("Inventario dischi non disponibile: {error}"));
+            summary.set_text(&format!("Disk inventory is unavailable: {error}"));
         }
     }
 }
@@ -232,7 +232,7 @@ fn update_plan_preview(
             true
         }
         Err(error) => {
-            summary.set_text(&format!("Layout non supportato: {error}"));
+            summary.set_text(&format!("Unsupported layout: {error}"));
             false
         }
     }
@@ -257,7 +257,7 @@ fn request_from_form(
 ) -> Result<InstallRequest, String> {
     if !download_consent.is_active() {
         return Err(
-            "Confirm that you want to download the required Arch packages. This may use a significant amount of data.."
+            "Confirm that you want to download the required Arch packages. This may use a significant amount of data."
                 .to_owned(),
         );
     }
@@ -283,7 +283,7 @@ fn request_from_form(
         return Err("The two user passwords do not match.".to_owned());
     }
     if encrypt.is_active() && encryption_password.text() != encryption_password_confirm.text() {
-        return Err("Le due passphrase LUKS2 non coincidono.".to_owned());
+        return Err("The two LUKS2 passphrases do not match.".to_owned());
     }
 
     let request = InstallRequest {
@@ -329,8 +329,14 @@ fn spawn_reader<R: std::io::Read + Send + 'static>(
     });
 }
 
+fn current_euid() -> u32 {
+    // SAFETY: geteuid has no preconditions and only reads the process credentials.
+    unsafe { libc::geteuid() }
+}
+
 fn user_runtime_dir() -> Result<PathBuf, String> {
-    let uid = libc::geteuid();
+    // SAFETY: geteuid has no preconditions and only reads the process credentials.
+    let uid = current_euid();
     let expected = PathBuf::from(format!("/run/user/{uid}"));
     let configured = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
@@ -367,7 +373,7 @@ fn start_privileged_install(
         .as_file()
         .metadata()
         .map_err(|error| format!("Could not inspect the private request: {error}"))?;
-    if metadata.uid() != unsafe { libc::geteuid() } || metadata.mode() & 0o077 != 0 {
+    if metadata.uid() != current_euid() || metadata.mode() & 0o077 != 0 {
         return Err("The private install request has unsafe ownership or permissions.".to_owned());
     }
 
@@ -442,13 +448,13 @@ fn build_ui(app: &Application) {
     let free_combo = ComboBoxText::new();
     free_combo.set_hexpand(true);
 
-    let refresh = Button::with_label(tr("Rileva dischi").as_ref());
+    let refresh = Button::with_label(tr("Scan disks").as_ref());
     let username = Entry::new();
     username.set_text(tr("ready").as_ref());
-    username.set_placeholder_text(Some(tr("utente").as_ref()));
+    username.set_placeholder_text(Some(tr("username").as_ref()));
     let hostname = Entry::new();
     hostname.set_text(tr("ready-pc").as_ref());
-    hostname.set_placeholder_text(Some(tr("nome-pc").as_ref()));
+    hostname.set_placeholder_text(Some(tr("computer-name").as_ref()));
 
     let timezone = ComboBoxText::new();
     for value in ["Europe/Rome", "Europe/London", "Europe/Berlin", "UTC"] {
@@ -464,9 +470,9 @@ fn build_ui(app: &Application) {
 
     let keyboard = ComboBoxText::new();
     for (id, label) in [
-        ("it", "Italiano"),
-        ("us", "English US"),
-        ("gb", "English UK"),
+        ("it", "Italian"),
+        ("us", "English (US)"),
+        ("gb", "English (UK)"),
     ] {
         keyboard.append(Some(id), label);
     }
@@ -717,7 +723,7 @@ fn build_ui(app: &Application) {
                         child,
                         request_file,
                         receiver,
-                        lines: vec!["Richiesta inviata al motore privilegiato.".to_owned()],
+                        lines: vec!["Request sent to the privileged installer engine.".to_owned()],
                     });
                     output
                         .buffer()
