@@ -165,7 +165,7 @@ fn handle_square(
                     status.set_text(&format!("Selected {square}. Choose a destination."));
                 }
                 Err(_) => {
-                    status.set_text("Illegal move. Select another destination.");
+                    status.set_text(tr("Illegal move. Select another destination.").as_ref());
                 }
             }
         }
@@ -179,7 +179,6 @@ fn handle_square(
 
 fn build_ui(app: &Application) {
     install_styles();
-    install_styles();
 
     let root = GtkBox::new(Orientation::Vertical, 12);
     root.set_margin_top(18);
@@ -187,12 +186,12 @@ fn build_ui(app: &Application) {
     root.set_margin_start(18);
     root.set_margin_end(18);
 
-    let title = Label::new(Some("Ready Chess"));
+    let title = Label::new(Some(tr("Ready Chess").as_ref()));
     title.add_css_class("title-2");
     title.set_halign(gtk::Align::Start);
     root.append(&title);
 
-    let status = Label::new(Some("Partita locale · Bianco muove per primo"));
+    let status = Label::new(Some(tr("Partita locale · Bianco muove per primo").as_ref()));
     status.set_halign(gtk::Align::Start);
     root.append(&status);
 
@@ -212,7 +211,7 @@ fn build_ui(app: &Application) {
             let Some(square) = parse_square(&square_text) else {
                 continue;
             };
-            let button = Button::with_label(" ");
+            let button = Button::with_label(tr(" ").as_ref());
             button.set_size_request(58, 58);
             button.set_tooltip_text(Some(&square_text));
             let game = Rc::clone(&state);
@@ -227,8 +226,8 @@ fn build_ui(app: &Application) {
     }
 
     let actions = GtkBox::new(Orientation::Horizontal, 8);
-    let undo = Button::with_label("Undo");
-    let restart = Button::with_label("New game");
+    let undo = Button::with_label(tr("Undo").as_ref());
+    let restart = Button::with_label(tr("New game").as_ref());
     actions.append(&undo);
     actions.append(&restart);
 
