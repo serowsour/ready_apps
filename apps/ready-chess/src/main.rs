@@ -1,4 +1,4 @@
-use chess::{Board, BoardStatus, ChessMove, Color, File, MoveGen, Piece, Rank, Square};
+use chess::{Board, BoardStatus, ChessMove, Color, MoveGen, Piece, Square};
 use gtk::prelude::*;
 use gtk::{
     Application, ApplicationWindow, Box as GtkBox, Button, Grid, Label, Orientation,
@@ -19,7 +19,7 @@ impl Default for GameState {
     fn default() -> Self {
         let board = Board::default();
         Self {
-            history: vec![board],
+            history: vec![board.clone()],
             board,
             selected: None,
         }
@@ -131,10 +131,17 @@ fn handle_square(
             update_status(&game.board, status);
         }
         Some(from) => {
-            let chess_move = ChessMove::new(from, square, None);
+            let promotion = if game.board.piece_on(from) == Some(Piece::Pawn)
+                && matches!(square.to_string().as_str(), "a8" | "b8" | "c8" | "d8" | "e8" | "f8" | "g8" | "h8" | "a1" | "b1" | "c1" | "d1" | "e1" | "f1" | "g1" | "h1")
+            {
+                Some(Piece::Queen)
+            } else {
+                None
+            };
+            let chess_move = ChessMove::new(from, square, promotion);
             if game.board.legal(chess_move) {
                 game.board = game.board.make_move_new(chess_move);
-                game.history.push(game.board);
+                game.history.push(game.board.clone());
                 game.selected = None;
                 update_status(&game.board, status);
             } else if game.board.color_on(square) == Some(game.board.side_to_move()) {
@@ -146,7 +153,7 @@ fn handle_square(
         }
     }
 
-    let current = game.board;
+    let current = game.board.clone();
     drop(game);
     let buttons = buttons.borrow();
     render_board(&current, &buttons);
@@ -214,7 +221,7 @@ fn build_ui(app: &Application) {
             let mut game = state.borrow_mut();
             if game.history.len() > 1 {
                 game.history.pop();
-                if let Some(previous) = game.history.last().copied() {
+                if let Some(previous) = game.history.last().cloned() {
                     game.board = previous;
                 }
             }
@@ -232,7 +239,7 @@ fn build_ui(app: &Application) {
         let status = status.clone();
         move |_| {
             *state.borrow_mut() = GameState::default();
-            let board = state.borrow().board;
+            let board = state.borrow().board.clone();
             render_board(&board, &buttons.borrow());
             update_status(&board, &status);
         }
