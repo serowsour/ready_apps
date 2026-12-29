@@ -397,10 +397,7 @@ fn create_partitions(plan: &mut ReadyOsInstallPlan) -> Result<(), String> {
 
     if let Some(esp) = &plan.create_esp {
         let start = bytes_argument(esp.start_bytes);
-        let end = bytes_argument(inclusive_partition_end(
-            esp.start_bytes,
-            esp.size_bytes,
-        )?);
+        let end = bytes_argument(inclusive_partition_end(esp.start_bytes, esp.size_bytes)?);
         run_checked(
             "parted",
             &[
