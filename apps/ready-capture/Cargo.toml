@@ -7,3 +7,4 @@ description = "Native Ready OS screenshot launcher for KDE Spectacle"
 
 [dependencies]
 gtk = { package = "gtk4", version = "0.11.5" }
+readyos-ui = { path = "../../crates/readyos-ui" }
