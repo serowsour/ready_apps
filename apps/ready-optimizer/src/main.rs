@@ -4,14 +4,14 @@ use gtk::{
     TextView,
 };
 use readyos_system::{collect_snapshot, format_report, recommendations};
-use readyos_ui::install_styles;
+use readyos_ui::{install_styles, tr};
 
 const APP_ID: &str = "org.readyos.optimizer";
 
 fn build_report() -> String {
     let snapshot = collect_snapshot();
     let mut report = format_report(&snapshot);
-    report.push_str("\n\nCONSIGLI\n");
+    report.push_str(&format!("\n\n{}\n", tr("SUGGESTIONS")));
     for recommendation in recommendations(&snapshot) {
         report.push_str("• ");
         report.push_str(&recommendation);
@@ -36,12 +36,12 @@ fn build_ui(app: &Application) {
     title.set_hexpand(true);
     header.append(&title);
 
-    let refresh = Button::with_label("Aggiorna");
+    let refresh = Button::with_label(tr("Refresh").as_ref());
     header.append(&refresh);
     root.append(&header);
 
     let explanation = Label::new(Some(
-        "Controllo leggero in sola lettura. Nessun processo o servizio viene modificato.",
+        tr("Lightweight, read-only checks. No process or service is modified.").as_ref(),
     ));
     explanation.set_halign(gtk::Align::Start);
     explanation.set_wrap(true);
@@ -63,7 +63,7 @@ fn build_ui(app: &Application) {
 
     let window = ApplicationWindow::builder()
         .application(app)
-        .title("Ready Optimizer")
+        .title(tr("Ready Optimizer").as_ref())
         .default_width(620)
         .default_height(440)
         .child(&root)
