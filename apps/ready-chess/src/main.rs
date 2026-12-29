@@ -37,6 +37,20 @@ fn parse_move(board: &Board, text: &str) -> Result<Board, String> {
     Ok(board.make_move_new(chess_move))
 }
 
+fn promotion_piece(board: &Board, from: Square, to: Square) -> Option<char> {
+    if board.piece_on(from) != Some(Piece::Pawn) {
+        return None;
+    }
+
+    let promotion_rank = match board.side_to_move() {
+        Color::White => '8',
+        Color::Black => '1',
+    };
+    to.to_string()
+        .ends_with(promotion_rank)
+        .then_some('q')
+}
+
 fn piece_glyph(piece: Piece, color: Color) -> &'static str {
     match (piece, color) {
         (Piece::King, Color::White) => "♔",
@@ -130,14 +144,8 @@ fn handle_square(
         }
         Some(from) => {
             let mut uci = format!("{from}{square}");
-            let promotion_rank = match game.board.side_to_move() {
-                Color::White => '8',
-                Color::Black => '1',
-            };
-            if game.board.piece_on(from) == Some(Piece::Pawn)
-                && square.to_string().ends_with(promotion_rank)
-            {
-                uci.push('q');
+            if let Some(piece) = promotion_piece(&game.board, from, square) {
+                uci.push(piece);
             }
 
             match parse_move(&game.board, &uci) {
@@ -298,5 +306,29 @@ mod tests {
         let board = Board::from_str("7k/P7/8/8/8/8/8/7K w - - 0 1").unwrap();
         let promotion = ChessMove::from_str("a7a8q").unwrap();
         assert!(board.legal(promotion));
+    }
+
+    #[test]
+    fn detects_white_pawn_promotion_on_eighth_rank() {
+        let board = Board::from_str("7k/P7/8/8/8/8/8/7K w - - 0 1").unwrap();
+        let from = Square::from_str("a7").unwrap();
+        let to = Square::from_str("a8").unwrap();
+        assert_eq!(super::promotion_piece(&board, from, to), Some('q'));
+    }
+
+    #[test]
+    fn detects_black_pawn_promotion_on_first_rank() {
+        let board = Board::from_str("7k/8/8/8/8/8/7p/K7 b - - 0 1").unwrap();
+        let from = Square::from_str("h2").unwrap();
+        let to = Square::from_str("h1").unwrap();
+        assert_eq!(super::promotion_piece(&board, from, to), Some('q'));
+    }
+
+    #[test]
+    fn does_not_promote_a_piece_that_is_not_a_pawn() {
+        let board = Board::default();
+        let from = Square::from_str("g1").unwrap();
+        let to = Square::from_str("f3").unwrap();
+        assert_eq!(super::promotion_piece(&board, from, to), None);
     }
 }
