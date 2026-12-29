@@ -266,7 +266,10 @@ mod tests {
     use super::{
         MAX_IMAGE_BYTES, SUPPORTED_IMAGE_MIME_TYPES, is_supported_image, validate_image_file,
     };
-    use std::{fs, path::{Path, PathBuf}};
+    use std::{
+        fs,
+        path::{Path, PathBuf},
+    };
 
     fn test_path(name: &str) -> PathBuf {
         std::env::temp_dir().join(format!("ready-gallery-{}-{name}", std::process::id()))
