@@ -137,3 +137,43 @@ Ready Apps must not be described as complete or included as a finished default a
 
 ### Release gate
 Do not merge these source prototypes as completed end-user applications until the exact PR head passes rustfmt, workspace tests, check, Clippy and desktop-entry validation; Arch package builds and licensing checks are complete; and the apps pass actual Plasma runtime/accessibility tests. Keep installer writes and App Store installs disabled until their separate safety/signature reviews are approved.
+
+
+## 2026-12-29 — Ready Installer implementation follow-up
+
+**Scope:** Rust GTK installation wizard and separate PolicyKit-authorized engine on PR #9. This entry supersedes the earlier "read-only installer UI" description for the current PR branch. It does not change the status of `readyos/main` or the published ISO.
+
+### Implemented source path
+- `crates/ready-installer-core/src/install.rs` adds validated install requests, typed disk-path confirmation, UEFI/GPT plan generation, partition geometry, existing EFI reuse rules, Archinstall configuration generation and user-credential serialization.
+- `inspect_disk_layout` uses machine-readable `parted` output and `lsblk` mountpoint data. A failed `parted` inspection is treated as an unpartitioned disk only if `wipefs --no-act` reports no signatures.
+- `apps/ready-installer/src/main.rs` is now a GTK wizard for disk/free-space selection, user/host identity, locale, keyboard, timezone, optional LUKS2, typed disk confirmation and install progress.
+- `apps/ready-installer/src/bin/ready-installer-engine.rs` is a separate privileged executable. The UI requests it via `pkexec`; the helper validates the requester-owned private request file, re-inspects the exact target layout, checks block-device paths, prepares a selected free-space layout, creates Btrfs subvolumes and optionally LUKS2, then invokes Archinstall using `pre_mounted_config`.
+- `resources/org.readyos.installer.policy` restricts the PolicyKit execution path to `/usr/bin/ready-installer-engine`.
+- The Archinstall package set includes `cryptsetup` for the optional encrypted path. The default configuration uses GRUB, Linux, Plasma, SDDM, Dolphin, Konsole, NetworkManager, PipeWire/WirePlumber and the reviewed base utilities.
+
+### Storage behavior and safety boundaries
+- Only UEFI/GPT is supported. BIOS/MBR, RAID/LVM, multi-disk layouts, automatic partition shrinking and Secure Boot setup are not implemented.
+- On a populated GPT disk, the user must select an exact, currently unallocated region. The installer does not resize or format Windows/NTFS or any other existing data partition.
+- A sufficiently large, unmounted, FAT-recognized EFI System Partition is reused without formatting. If the existing ESP is too small, a new dedicated EFI partition is planned inside the selected free space; the older ESP remains untouched.
+- A truly blank disk may receive a new GPT label only after the no-signature check and typed whole-disk confirmation. A disk with unknown signatures is rejected.
+- The new Ready OS root is Btrfs with `@`, `@home`, `.snapshots`, `@log`, `@pkg` and `@recovery` subvolumes. The recovery subvolume resides on the same physical disk; it is not an external backup and does not protect against disk failure.
+- Optional LUKS2 covers the new Ready OS root partition. The EFI partition remains unencrypted for UEFI boot.
+- Passwords are not placed in process arguments. The helper hashes the user password before passing credentials to Archinstall; request files are mode 0600, scoped to the invoking PolicyKit UID and deleted after the helper reads them. Secret input pipes are closed explicitly so cryptsetup/OpenSSL can finish.
+- The GUI remains unprivileged. The helper re-reads the device topology immediately before storage writes and refuses current-live-system, removable, read-only, mounted or changed-target disks.
+- If installation fails after a partition has been created, the helper unmounts and closes the mapper but does not automatically delete partitions. It reports the failure and leaves recovery to a deliberate follow-up process.
+
+### Validation status at this log entry
+- Earlier CI run #81 failed only at rustfmt; the exact file/line diffs were applied.
+- The latest branch runs #85 and #86 were cancelled by subsequent pushes before unit tests and workspace checks completed.
+- The current exact branch head is scheduled as CI run #87 (ID `52520914499`); no success is claimed yet. Its checks must include formatting, catalog/desktop validation, unit tests, workspace check and Clippy.
+- No local Cargo/GTK runtime, Arch live image, QEMU/KVM, EFI firmware or disposable disk is available in this editing session. No real partition, format, encryption, Archinstall transaction, GRUB install, VM boot or GUI screenshot has been executed.
+- This installer source is not yet packaged into the Ready OS ISO, and `readyos/main` still has no supported installer. Do not treat PR #9 as a publicly installable distribution.
+
+### Release blockers
+1. Exact-head CI must pass formatting, unit tests, `cargo check` and Clippy; failures must be fixed and re-run.
+2. Build an Arch package with a committed `Cargo.lock`; install the binary, desktop file and PolicyKit action in the live image.
+3. Add the live ISO tool dependencies: Archinstall 4.5.x, parted/partprobe, util-linux, dosfstools, Btrfs tools, cryptsetup, OpenSSL and curl.
+4. Test complete, successful and interrupted installs in disposable UEFI QEMU/KVM VMs: blank disk, Windows ESP + unallocated space, small existing ESP, invalid/unknown signatures, low space, encrypted root, mirror outage and process interruption.
+5. Verify the installed target boots via GRUB, can unlock LUKS2, retains existing Windows partitions and has working networking/desktop services.
+6. Implement backup and actual recovery strategy separately. A same-disk Btrfs subvolume must not be presented as a backup.
+7. Only then change the installation status in the main distribution repository or call the ISO installable.
