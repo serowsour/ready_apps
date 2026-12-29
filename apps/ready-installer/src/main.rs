@@ -331,7 +331,7 @@ fn spawn_reader<R: std::io::Read + Send + 'static>(
 }
 
 fn user_runtime_dir() -> Result<PathBuf, String> {
-    let uid = unsafe { libc::geteuid() };
+    let uid = libc::geteuid();
     let expected = PathBuf::from(format!("/run/user/{uid}"));
     let configured = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
