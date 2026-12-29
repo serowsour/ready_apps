@@ -1,5 +1,6 @@
 use gtk::gio;
-use gtk::gio::prelude::*;
+use gio::prelude::*;
+use gio_unix::DesktopAppInfo;
 use gtk::prelude::*;
 use gtk::{Application, ApplicationWindow, Box as GtkBox, Label, Orientation, ScrolledWindow};
 use readyos_ui::{install_styles, tr};
@@ -76,7 +77,7 @@ fn is_game_categories(categories: &str) -> bool {
             .any(|category| SUPPORTED_CATEGORIES.contains(category))
 }
 
-fn installed_games() -> Vec<gio::DesktopAppInfo> {
+fn installed_games() -> Vec<DesktopAppInfo> {
     let mut files = Vec::new();
     for directory in data_directories() {
         collect_desktop_files(&directory.join("applications"), 0, &mut files);
@@ -86,7 +87,7 @@ fn installed_games() -> Vec<gio::DesktopAppInfo> {
     let mut seen_names = BTreeSet::new();
     let mut games = Vec::new();
     for path in files {
-        let Some(info) = gio::DesktopAppInfo::from_filename(&path) else {
+        let Some(info) = DesktopAppInfo::from_filename(&path) else {
             continue;
         };
         if info.is_hidden() || info.boolean("NoDisplay") {
