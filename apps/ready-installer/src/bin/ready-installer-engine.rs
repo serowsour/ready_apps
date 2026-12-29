@@ -929,7 +929,7 @@ fn cleanup_mounts(encrypted: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{bytes_argument, valid_hostname};
+    use super::{bytes_argument, parse_metered_state, valid_hostname};
 
     #[test]
     fn partition_boundary_arguments_are_explicit_byte_units() {
