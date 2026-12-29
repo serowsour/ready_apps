@@ -1,0 +1,11 @@
+[package]
+name = "ready-chess"
+version = "0.1.0"
+edition = "2024"
+license = "LicenseRef-ReadyOS-Proprietary"
+description = "Offline local chess for Ready OS"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.11.5" }
+readyos-ui = { path = "../../crates/readyos-ui" }
+chess = "3.2.0"
