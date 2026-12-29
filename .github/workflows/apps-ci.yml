@@ -54,6 +54,12 @@ jobs:
       - name: Validate application catalog
         run: python -m json.tool apps/catalog.json > /dev/null
 
+      - name: Validate translation extractor
+        run: |
+          python -m py_compile scripts/extract_translations.py
+          python scripts/extract_translations.py --output /tmp/readyos-translations-template.json
+          python -m json.tool /tmp/readyos-translations-template.json > /dev/null
+
       - name: Validate desktop entries
         run: |
           find apps -type f -name '*.desktop' -print0 | \
