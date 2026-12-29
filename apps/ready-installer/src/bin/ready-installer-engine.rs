@@ -345,6 +345,15 @@ fn bytes_argument(value: u64) -> String {
     format!("{value}B")
 }
 
+fn inclusive_partition_end(start: u64, size: u64) -> Result<u64, String> {
+    if size == 0 {
+        return Err("Dimensione della partizione non valida.".to_owned());
+    }
+    start
+        .checked_add(size - 1)
+        .ok_or_else(|| "Limite finale della partizione non valido.".to_owned())
+}
+
 fn resolve_created_partition(
     layout: &DiskLayout,
     planned: &PartitionPlan,
@@ -388,12 +397,10 @@ fn create_partitions(plan: &mut ReadyOsInstallPlan) -> Result<(), String> {
 
     if let Some(esp) = &plan.create_esp {
         let start = bytes_argument(esp.start_bytes);
-        let end = bytes_argument(
-            esp.start_bytes
-                .checked_add(esp.size_bytes)
-                .and_then(|value| value.checked_sub(plan.sector_size_bytes))
-                .ok_or_else(|| "Limiti della partizione EFI non validi.".to_owned())?,
-        );
+        let end = bytes_argument(inclusive_partition_end(
+            esp.start_bytes,
+            esp.size_bytes,
+        )?);
         run_checked(
             "parted",
             &[
@@ -424,13 +431,10 @@ fn create_partitions(plan: &mut ReadyOsInstallPlan) -> Result<(), String> {
     }
 
     let root_start = bytes_argument(plan.root.start_bytes);
-    let root_end = bytes_argument(
-        plan.root
-            .start_bytes
-            .checked_add(plan.root.size_bytes)
-            .and_then(|value| value.checked_sub(plan.sector_size_bytes))
-            .ok_or_else(|| "Limiti della partizione Ready OS non validi.".to_owned())?,
-    );
+    let root_end = bytes_argument(inclusive_partition_end(
+        plan.root.start_bytes,
+        plan.root.size_bytes,
+    )?);
     run_checked(
         "parted",
         &[
@@ -934,6 +938,15 @@ mod tests {
     #[test]
     fn partition_boundary_arguments_are_explicit_byte_units() {
         assert_eq!(bytes_argument(1_048_576), "1048576B");
+    }
+
+    #[test]
+    fn parted_end_sector_is_inclusive() {
+        assert_eq!(
+            inclusive_partition_end(1_048_576, 1_073_741_824).unwrap(),
+            1_074_790_399
+        );
+        assert!(inclusive_partition_end(1_048_576, 0).is_err());
     }
 
     #[test]
