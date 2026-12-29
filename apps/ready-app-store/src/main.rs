@@ -387,7 +387,10 @@ fn build_ui(app: &Application, query: Option<String>) {
                         release.releases.len(),
                         release
                             .releases
-                            .last()
+                            .iter()
+                            .max_by(|left, right| {
+                                version_parts(&left.version).cmp(&version_parts(&right.version))
+                            })
                             .map(|entry| format!("{} · {}", entry.version, entry.manifest))
                             .unwrap_or_else(|| tr("No release manifest").into_owned())
                     )));
@@ -595,6 +598,23 @@ mod tests {
     #[test]
     fn version_parser_handles_epoch_and_package_release() {
         assert_eq!(version_parts("2:1.2.3-4"), vec![2, 1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn latest_release_is_selected_by_version_not_directory_order() {
+        let mut index = sample_release_index();
+        index.apps[0].releases.push(super::ReleaseEntry {
+            version: "0.1.9".to_owned(),
+            manifest: "apps/releases/ready-gallery/0.1.9/manifest.json".to_owned(),
+        });
+        let latest = index.apps[0]
+            .releases
+            .iter()
+            .max_by(|left, right| {
+                version_parts(&left.version).cmp(&version_parts(&right.version))
+            })
+            .unwrap();
+        assert_eq!(latest.version, "0.2.0");
     }
 
     #[test]
