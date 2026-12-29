@@ -325,6 +325,7 @@ pub fn archinstall_config(request: &InstallRequest) -> Result<Value, PlanError> 
 
     let packages = [
         "base",
+        "cryptsetup",
         "linux",
         "linux-firmware",
         "btrfs-progs",
