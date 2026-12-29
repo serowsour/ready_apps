@@ -203,7 +203,9 @@ fn build_ui(app: &Application) {
             poll_status.set_text(if success {
                 &format!(
                     "Registrazione salvata · {}",
-                    path.as_deref().unwrap_or(Path::new("file sconosciuto")).display()
+                    path.as_deref()
+                        .unwrap_or(Path::new("file sconosciuto"))
+                        .display()
                 )
             } else {
                 "La registrazione è terminata con un errore."
@@ -246,12 +248,21 @@ mod tests {
 
     #[test]
     fn keeps_wav_extension_case_insensitively() {
-        assert_eq!(wav_path(Path::new("/tmp/voice.WAV")), Path::new("/tmp/voice.WAV"));
+        assert_eq!(
+            wav_path(Path::new("/tmp/voice.WAV")),
+            Path::new("/tmp/voice.WAV")
+        );
     }
 
     #[test]
     fn adds_wav_extension_when_missing_or_different() {
-        assert_eq!(wav_path(Path::new("/tmp/voice")), Path::new("/tmp/voice.wav"));
-        assert_eq!(wav_path(Path::new("/tmp/voice.ogg")), Path::new("/tmp/voice.wav"));
+        assert_eq!(
+            wav_path(Path::new("/tmp/voice")),
+            Path::new("/tmp/voice.wav")
+        );
+        assert_eq!(
+            wav_path(Path::new("/tmp/voice.ogg")),
+            Path::new("/tmp/voice.wav")
+        );
     }
 }
