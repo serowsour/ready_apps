@@ -40,9 +40,18 @@ fn fetch_catalog() -> (Catalog, bool) {
     // used as a package URL, or allowed to authorize package installation.
     let remote = Command::new("curl")
         .args([
-            "--fail", "--silent", "--show-error", "--location",
-            "--connect-timeout", "2", "--max-time", "4",
-            "--proto", "=https", "--tlsv1.2", SOURCE_CATALOG,
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--location",
+            "--connect-timeout",
+            "2",
+            "--max-time",
+            "4",
+            "--proto",
+            "=https",
+            "--tlsv1.2",
+            SOURCE_CATALOG,
         ])
         .output()
         .ok()
@@ -86,7 +95,11 @@ fn version_parts(value: &str) -> Vec<u64> {
     let (epoch, value) = value.split_once(':').unwrap_or(("0", value));
     let (version, release) = value.split_once('-').unwrap_or((value, "0"));
     std::iter::once(epoch.parse::<u64>().unwrap_or(0))
-        .chain(version.split('.').map(|part| part.parse::<u64>().unwrap_or(0)))
+        .chain(
+            version
+                .split('.')
+                .map(|part| part.parse::<u64>().unwrap_or(0)),
+        )
         .chain(std::iter::once(release.parse::<u64>().unwrap_or(0)))
         .collect()
 }
@@ -94,7 +107,9 @@ fn version_parts(value: &str) -> Vec<u64> {
 fn is_newer(candidate: &str, installed: &str) -> bool {
     if let Ok(output) = Command::new("vercmp").args([candidate, installed]).output()
         && output.status.success()
-        && let Ok(result) = String::from_utf8_lossy(&output.stdout).trim().parse::<i32>()
+        && let Ok(result) = String::from_utf8_lossy(&output.stdout)
+            .trim()
+            .parse::<i32>()
     {
         return result > 0;
     }
@@ -164,7 +179,11 @@ fn build_ui(app: &Application, query: Option<String>) {
                 name.set_halign(gtk::Align::Start);
                 root.append(&name);
 
-                let package = status.record.package.as_deref().unwrap_or(&status.record.id);
+                let package = status
+                    .record
+                    .package
+                    .as_deref()
+                    .unwrap_or(&status.record.id);
                 let source = if status.catalog_is_remote {
                     tr("Ready Apps repository")
                 } else {
@@ -173,7 +192,10 @@ fn build_ui(app: &Application, query: Option<String>) {
                 let info = Label::new(Some(&format!(
                     "Package: {package}\nLatest catalog version: {}\nInstalled version: {}\nRelease status: {}\nCatalog source: {}",
                     status.latest_version,
-                    status.installed_version.as_deref().unwrap_or("Not installed"),
+                    status
+                        .installed_version
+                        .as_deref()
+                        .unwrap_or("Not installed"),
                     status.record.status,
                     source
                 )));
@@ -191,17 +213,18 @@ fn build_ui(app: &Application, query: Option<String>) {
                     current.set_halign(gtk::Align::Start);
                     root.append(&current);
                 } else {
-                    let not_installed =
-                        label("This app is listed, but no signed install package is currently configured.");
+                    let not_installed = label(
+                        "This app is listed, but no signed install package is currently configured.",
+                    );
                     not_installed.set_halign(gtk::Align::Start);
                     not_installed.set_wrap(true);
                     root.append(&not_installed);
                 }
             }
             None => {
-                let not_found = Label::new(Some(
-                    &format!("No Ready OS application named “{query}” was found in the catalog."),
-                ));
+                let not_found = Label::new(Some(&format!(
+                    "No Ready OS application named “{query}” was found in the catalog."
+                )));
                 not_found.set_wrap(true);
                 not_found.set_halign(gtk::Align::Start);
                 root.append(&not_found);
