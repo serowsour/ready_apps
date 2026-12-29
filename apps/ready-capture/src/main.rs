@@ -131,7 +131,7 @@ fn start_capture(window: &ApplicationWindow, status: &Label, mode: CaptureMode) 
         } else {
             glib::ControlFlow::Continue
         }
-    });;
+    });
 }
 
 #[cfg(test)]
