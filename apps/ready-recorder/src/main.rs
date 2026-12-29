@@ -4,9 +4,9 @@ use gtk::{
     Application, ApplicationWindow, Box as GtkBox, Button, FileChooserAction, FileChooserNative,
     Label, Orientation,
 };
-use readyos_ui::{install_styles, tr};
 use nix::sys::signal::{Signal, kill};
 use nix::unistd::Pid;
+use readyos_ui::{install_styles, tr};
 use std::{
     cell::RefCell,
     path::{Path, PathBuf},
