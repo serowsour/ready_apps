@@ -114,7 +114,7 @@ fn build_ui(app: &Application) {
     root.set_margin_start(18);
     root.set_margin_end(18);
 
-    let title = Label::new(Some("Ready Gaming Zone"));
+    let title = Label::new(Some(tr("Ready Gaming Zone").as_ref()));
     title.add_css_class("title-2");
     title.set_halign(gtk::Align::Start);
     root.append(&title);
@@ -146,14 +146,14 @@ fn build_ui(app: &Application) {
         label.set_hexpand(true);
         row.append(&label);
 
-        let launch = gtk::Button::with_label("Launch");
-        let status = Label::new(Some(""));
+        let launch = gtk::Button::with_label(tr("Launch").as_ref());
+        let status = Label::new(Some(tr("").as_ref()));
         status.set_halign(gtk::Align::End);
         let app_info = game.clone();
         let status_label = status.clone();
         launch.connect_clicked(move |_| {
             match app_info.launch(&[], None::<&gio::AppLaunchContext>) {
-                Ok(()) => status_label.set_text("Launch requested"),
+                Ok(()) => status_label.set_text(tr("Launch requested").as_ref()),
                 Err(error) => status_label.set_text(&format!("Could not launch: {error}")),
             }
         });
