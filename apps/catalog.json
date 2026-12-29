@@ -21,7 +21,11 @@
       "ready-credits",
       "ready-help",
       "ready-chess",
-      "ready-cards"
+      "ready-cards",
+      "ready-optimizer",
+      "ready-app-store",
+      "ready-gaming-zone",
+      "ready-camera"
     ]
   },
   "apps": [
@@ -92,7 +96,7 @@
       "id": "ready-capture",
       "name": "Ready Capture",
       "version": "0.1.0",
-      "status": "planned",
+      "status": "prototype",
       "minimum_os_version": "0.1.0",
       "minimum_app_api_version": "0.1.0",
       "package": "ready-capture"
@@ -176,6 +180,60 @@
       "status": "coming-soon",
       "minimum_os_version": "0.1.0",
       "minimum_app_api_version": "0.1.0"
+    },
+    {
+      "id": "ready-optimizer",
+      "name": "Ready Optimizer",
+      "version": "0.1.0",
+      "status": "prototype",
+      "minimum_os_version": "0.1.0",
+      "minimum_app_api_version": "0.1.0",
+      "package": "ready-optimizer"
+    },
+    {
+      "id": "ready-cli",
+      "name": "Ready CLI",
+      "version": "0.1.0",
+      "status": "prototype",
+      "minimum_os_version": "0.1.0",
+      "minimum_app_api_version": "0.1.0",
+      "package": "ready-cli"
+    },
+    {
+      "id": "ready-installer",
+      "name": "Ready OS Installer",
+      "version": "0.1.0",
+      "status": "prototype",
+      "minimum_os_version": "0.1.0",
+      "minimum_app_api_version": "0.1.0",
+      "package": "ready-installer"
+    },
+    {
+      "id": "ready-app-store",
+      "name": "Ready App Store",
+      "version": "0.1.0",
+      "status": "planned",
+      "minimum_os_version": "0.1.0",
+      "minimum_app_api_version": "0.1.0",
+      "package": "ready-app-store"
+    },
+    {
+      "id": "ready-gaming-zone",
+      "name": "Ready Gaming Zone",
+      "version": "0.1.0",
+      "status": "planned",
+      "minimum_os_version": "0.1.0",
+      "minimum_app_api_version": "0.1.0",
+      "package": "ready-gaming-zone"
+    },
+    {
+      "id": "ready-camera",
+      "name": "Ready Camera",
+      "version": "0.1.0",
+      "status": "planned",
+      "minimum_os_version": "0.1.0",
+      "minimum_app_api_version": "0.1.0",
+      "package": "ready-camera"
     }
   ]
 }
