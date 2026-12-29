@@ -113,7 +113,10 @@ fn start_capture(window: &ApplicationWindow, status: &Label, mode: CaptureMode) 
                 Some(process) => match process.try_wait() {
                     Ok(Some(_)) => (true, None),
                     Ok(None) => (false, None),
-                    Err(error) => (true, Some(format!("Errore durante l'acquisizione: {error}"))),
+                    Err(error) => (
+                        true,
+                        Some(format!("Errore durante l'acquisizione: {error}")),
+                    ),
                 },
                 None => (true, None),
             }
