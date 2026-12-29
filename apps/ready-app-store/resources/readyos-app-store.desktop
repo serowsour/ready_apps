@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Ready App Store
-Comment=Catalogo applicazioni Ready OS
+Comment=Search apps and review available updates
 Exec=ready-app-store
 Icon=system-software-install
 Terminal=false
