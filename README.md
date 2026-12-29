@@ -18,6 +18,9 @@ The Cargo workspace is at the repository root. Applications use Rust stable and 
 
 ## Application status
 
+Ready Capture is the first GTK 4 Rust capture launcher prototype. It delegates the actual capture and editing workflow to KDE Spectacle and is not release-ready until the workspace CI and Plasma runtime checks pass.
+
+
 The app catalog is `apps/catalog.json`. It distinguishes source prototypes from packaged, signed and release-ready applications. A source folder or passing compile check does not mean that an application is preinstalled.
 
 The intended installed-system family includes Ready Settings, Capture, Gallery, Calc, Notes, Clock, Recorder, Touch, Input Recovery, Layout Studio, Credits, Help, Chess and Cards. Infinite Stories remains a Coming Soon entry until it has original content. Implementation and release are staged and tested.
