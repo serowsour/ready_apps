@@ -332,8 +332,7 @@ fn command_output(program: &str, args: &[&str]) -> Result<String, String> {
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
-    String::from_utf8(output.stdout)
-        .map_err(|_| format!("{program} returned non-UTF-8 output."))
+    String::from_utf8(output.stdout).map_err(|_| format!("{program} returned non-UTF-8 output."))
 }
 
 fn ensure_blank_disk(device: &str) -> Result<(), String> {
@@ -503,8 +502,8 @@ fn create_partitions(plan: &mut ReadyOsInstallPlan) -> Result<(), String> {
 }
 
 fn require_block_device(path: &str) -> Result<(), String> {
-    let metadata = fs::metadata(path)
-        .map_err(|error| format!("Device unavailable {path}: {error}"))?;
+    let metadata =
+        fs::metadata(path).map_err(|error| format!("Device unavailable {path}: {error}"))?;
     if !metadata.file_type().is_block_device() {
         return Err(format!("{path} is not a block device."));
     }
