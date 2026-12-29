@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Ready OS Installer
-Comment=Preflight di installazione Ready OS
+Comment=Installa Ready OS sul computer
 Exec=ready-installer
 Icon=system-software-install
 Terminal=false
