@@ -26,8 +26,7 @@ fn main() {
 }
 
 fn run() -> Result<(), String> {
-    // SAFETY: geteuid has no preconditions and only reads the process credentials.
-    if unsafe { libc::geteuid() } != 0 {
+    if libc::geteuid() != 0 {
         return Err("The installer engine must be launched through PolicyKit.".to_owned());
     }
 
@@ -166,7 +165,7 @@ fn read_secure_request(path: &Path) -> Result<InstallRequest, String> {
 
     // Open the file without following symlinks, then validate the opened inode.
     // This avoids a symlink swap between a separate metadata check and read.
-    let mut file = OpenOptions::new()
+    let file = OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
         .open(path)
@@ -963,7 +962,8 @@ fn cleanup_mounts(encrypted: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{bytes_argument, parse_metered_state, valid_hostname};
+    use super::{bytes_argument, inclusive_partition_end, parse_metered_state};
+    use ready_installer_core::install::valid_hostname;
 
     #[test]
     fn partition_boundary_arguments_are_explicit_byte_units() {
