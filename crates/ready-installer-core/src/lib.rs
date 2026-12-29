@@ -131,6 +131,31 @@ fn parse_pairs(line: &str) -> Option<std::collections::BTreeMap<String, String>>
     Some(values)
 }
 
+fn node_belongs_to_disk(
+    node: &str,
+    disk_name: &str,
+    parent_by_name: &std::collections::BTreeMap<String, String>,
+) -> bool {
+    let mut cursor = Some(node);
+    let mut visited = std::collections::BTreeSet::new();
+
+    for _ in 0..64 {
+        let Some(name) = cursor else {
+            return false;
+        };
+        if name == disk_name {
+            return true;
+        }
+        if !visited.insert(name.to_owned()) {
+            return true;
+        }
+        cursor = parent_by_name.get(name).map(String::as_str);
+    }
+
+    // An unexpectedly deep block-device chain is treated conservatively.
+    true
+}
+
 /// Read-only block-device inventory. It never invokes a partitioning or formatting tool.
 pub fn inspect_devices() -> Result<Vec<DeviceSummary>, PlanError> {
     let output = Command::new("lsblk")
@@ -173,26 +198,9 @@ pub fn inspect_devices() -> Result<Vec<DeviceSummary>, PlanError> {
     }
 
     let is_current_system_disk = |disk_name: &str| {
-        current_mount_nodes.iter().any(|mount_node| {
-            let mut cursor = Some(mount_node.as_str());
-            let mut visited = std::collections::BTreeSet::new();
-
-            for _ in 0..64 {
-                let Some(name) = cursor else {
-                    return false;
-                };
-                if name == disk_name {
-                    return true;
-                }
-                if !visited.insert(name.to_owned()) {
-                    return true;
-                }
-                cursor = parent_by_name.get(name).map(String::as_str);
-            }
-
-            // An unexpectedly deep block-device chain is treated conservatively.
-            true
-        })
+        current_mount_nodes
+            .iter()
+            .any(|mount_node| node_belongs_to_disk(mount_node, disk_name, &parent_by_name))
     };
 
     let mut devices = Vec::new();
@@ -561,38 +569,14 @@ mod tests {
 
     #[test]
     fn identifies_the_root_disk_through_device_mapper_layers() {
-        let output = concat!(
-            "NAME=\"nvme0n1\" PATH=\"/dev/nvme0n1\" SIZE=\"500000000000\" TYPE=\"disk\" RO=\"0\" RM=\"0\" MOUNTPOINTS=\"\" MODEL=\"SSD\" PKNAME=\"\"\n",
-            "NAME=\"nvme0n1p2\" PATH=\"/dev/nvme0n1p2\" SIZE=\"499000000000\" TYPE=\"part\" RO=\"0\" RM=\"0\" MOUNTPOINTS=\"\" MODEL=\"\" PKNAME=\"nvme0n1\"\n",
-            "NAME=\"cryptroot\" PATH=\"/dev/mapper/cryptroot\" SIZE=\"490000000000\" TYPE=\"crypt\" RO=\"0\" RM=\"0\" MOUNTPOINTS=\"\" MODEL=\"\" PKNAME=\"nvme0n1p2\"\n",
-            "NAME=\"root\" PATH=\"/dev/mapper/root\" SIZE=\"480000000000\" TYPE=\"lvm\" RO=\"0\" RM=\"0\" MOUNTPOINTS=\"/\" MODEL=\"\" PKNAME=\"cryptroot\"\n",
-            "NAME=\"sdb\" PATH=\"/dev/sdb\" SIZE=\"200000000000\" TYPE=\"disk\" RO=\"0\" RM=\"0\" MOUNTPOINTS=\"\" MODEL=\"Other SSD\" PKNAME=\"\"\n",
-        );
-        let rows: Vec<_> = output.lines().map(parse_pairs).collect::<Option<Vec<_>>>().unwrap();
-        let mut parents = std::collections::BTreeMap::new();
-        let mut mounted = std::collections::BTreeSet::new();
-        for row in &rows {
-            let name = row.get("NAME").unwrap();
-            if let Some(parent) = row.get("PKNAME").filter(|value| !value.is_empty()) {
-                parents.insert(name.clone(), parent.clone());
-            }
-            if row.get("MOUNTPOINTS").is_some_and(|value| value == "/") {
-                mounted.insert(name.clone());
-            }
-        }
-        let ancestor = |disk: &str| {
-            mounted.iter().any(|node| {
-                let mut cursor = Some(node.as_str());
-                for _ in 0..64 {
-                    let Some(name) = cursor else { return false; };
-                    if name == disk { return true; }
-                    cursor = parents.get(name).map(String::as_str);
-                }
-                true
-            })
-        };
-        assert!(ancestor("nvme0n1"));
-        assert!(!ancestor("sdb"));
+        let parents = std::collections::BTreeMap::from([
+            ("nvme0n1p2".to_owned(), "nvme0n1".to_owned()),
+            ("cryptroot".to_owned(), "nvme0n1p2".to_owned()),
+            ("root".to_owned(), "cryptroot".to_owned()),
+        ]);
+        assert!(super::node_belongs_to_disk("root", "nvme0n1", &parents));
+        assert!(super::node_belongs_to_disk("cryptroot", "nvme0n1", &parents));
+        assert!(!super::node_belongs_to_disk("root", "sdb", &parents));
     }
 
     #[test]
