@@ -20,14 +20,14 @@ const MIRROR_PROBE: &str = "https://geo.mirror.pkgbuild.com/core/os/x86_64/core.
 
 fn main() {
     if let Err(error) = run() {
-        eprintln!("ERRORE INSTALLAZIONE: {error}");
+        eprintln!("INSTALLATION ERROR: {error}");
         std::process::exit(1);
     }
 }
 
 fn run() -> Result<(), String> {
-    if unsafe { libc::geteuid() } != 0 {
-        return Err("Il motore d'installazione deve essere avviato tramite PolicyKit.".to_owned());
+    if libc::geteuid() != 0 {
+        return Err("The installer engine must be launched through PolicyKit.".to_owned());
     }
 
     let request_path = parse_request_argument()?;
@@ -36,21 +36,21 @@ fn run() -> Result<(), String> {
 
     request.validate().map_err(|error| error.to_string())?;
 
-    println!("Controllo l'ambiente di installazione…");
+    println!("Checking the installation environment…");
     preflight()?;
 
-    println!("Ricontrollo il disco selezionato…");
+    println!("Rechecking the selected disk…");
     let devices = inspect_devices().map_err(|error| error.to_string())?;
     let device = devices
         .iter()
         .find(|device| device.path == request.expected_layout.device)
-        .ok_or_else(|| "Il disco selezionato non è più presente.".to_owned())?;
+        .ok_or_else(|| "The selected disk is no longer present.".to_owned())?;
 
     require_block_device(&device.path)?;
 
     if device.hosts_current_system || device.removable || device.read_only {
         return Err(
-            "Il disco è diventato il disco del sistema live, rimovibile o in sola lettura."
+            "The disk became the live system disk, removable media or read-only."
                 .to_owned(),
         );
     }
@@ -58,7 +58,7 @@ fn run() -> Result<(), String> {
     let fresh_layout = inspect_disk_layout(device).map_err(|error| error.to_string())?;
     if fresh_layout != request.expected_layout {
         return Err(
-            "Il layout del disco è cambiato dopo la selezione. Nessuna modifica è stata eseguita; aggiorna l'inventario e riprova."
+            "The disk layout changed after selection. No changes were made; refresh the disk inventory and try again."
                 .to_owned(),
         );
     }
@@ -69,7 +69,7 @@ fn run() -> Result<(), String> {
         .any(|partition| !partition.mounted_at.is_empty())
     {
         return Err(
-            "Una o più partizioni del disco sono montate. Smontale e ripeti il controllo."
+            "One or more disk partitions are mounted. Unmount them and run the check again."
                 .to_owned(),
         );
     }
@@ -81,22 +81,22 @@ fn run() -> Result<(), String> {
         ensure_blank_disk(&plan.device)?;
     }
 
-    println!("Disco verificato: {}", plan.device);
-    println!("Preparo il layout senza cancellare le altre partizioni…");
+    println!("Disk verified: {}", plan.device);
+    println!("Preparing the layout without erasing other partitions…");
 
     let encrypted = request.is_encrypted();
     let result = (|| {
         create_partitions(&mut plan)?;
         format_and_mount(&plan, encrypted, request.encryption_passphrase.as_deref())?;
 
-        println!("Creo la configurazione Ready OS e installo il sistema Arch di base…");
+        println!("Creating the Ready OS configuration and installing the Arch base system…");
         run_archinstall(&request)?;
 
-        println!("Configuro GRUB e initramfs per il root Btrfs…");
+        println!("Configuring GRUB and initramfs for the Btrfs root…");
         configure_btrfs_boot(&plan.root.path, encrypted)?;
 
         println!(
-            "Applico l'identità Ready OS mantenendo l'identificativo Arch per la compatibilità."
+            "Applying the Ready OS identity while keeping the Arch identifier for compatibility."
         );
         brand_installed_system()?;
         Ok::<(), String>(())
@@ -109,7 +109,7 @@ fn run() -> Result<(), String> {
     }
 
     result?;
-    println!("INSTALLAZIONE COMPLETATA. Puoi riavviare il PC e rimuovere il supporto live.");
+    println!("INSTALLATION COMPLETE. You can restart the PC and remove the live media.");
     Ok(())
 }
 
@@ -117,10 +117,10 @@ fn parse_request_argument() -> Result<PathBuf, String> {
     let mut args = env::args_os().skip(1);
     let flag = args
         .next()
-        .ok_or_else(|| "Parametro --request mancante.".to_owned())?;
+        .ok_or_else(|| "Missing --request parameter.".to_owned())?;
     let path = args
         .next()
-        .ok_or_else(|| "Percorso della richiesta mancante.".to_owned())?;
+        .ok_or_else(|| "Missing request path.".to_owned())?;
     if flag != "--request" || args.next().is_some() {
         return Err("Usage: ready-installer-engine --request /run/user/UID/readyos-install-….json".to_owned());
     }
@@ -162,17 +162,17 @@ fn read_secure_request(path: &Path) -> Result<InstallRequest, String> {
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
         .open(path)
-        .map_err(|error| format!("Impossibile aprire la richiesta in modo sicuro: {error}"))?;
+        .map_err(|error| format!("Could not safely open the install request: {error}"))?;
     let metadata = file
         .metadata()
-        .map_err(|error| format!("Impossibile verificare la richiesta: {error}"))?;
+        .map_err(|error| format!("Could not verify the install request: {error}"))?;
     if !metadata.is_file() || metadata.len() > 128 * 1024 {
         return Err("File di richiesta non valido.".to_owned());
     }
 
     let mode = metadata.mode() & 0o777;
     if mode & 0o077 != 0 {
-        return Err("Il file di richiesta contiene dati privati ma non è protetto.".to_owned());
+        return Err("The install request contains private data but has unsafe permissions.".to_owned());
     }
 
     if metadata.uid() != requester {
@@ -189,13 +189,13 @@ fn read_secure_request(path: &Path) -> Result<InstallRequest, String> {
     let mut text = Zeroizing::new(String::new());
     file.take(128 * 1024 + 1)
         .read_to_string(&mut text)
-        .map_err(|error| format!("Impossibile leggere la richiesta: {error}"))?;
+        .map_err(|error| format!("Could not read the install request: {error}"))?;
     if text.len() > 128 * 1024 {
-        return Err("La richiesta d'installazione supera il limite consentito.".to_owned());
+        return Err("The install request exceeds the permitted size.".to_owned());
     }
 
     serde_json::from_str(&text)
-        .map_err(|error| format!("Richiesta d'installazione non valida: {error}"))
+        .map_err(|error| format!("Invalid install request: {error}"))
 }
 
 fn parse_metered_state(output: &str) -> Option<bool> {
@@ -223,7 +223,7 @@ fn detect_metered_connection() -> Option<bool> {
 
 fn preflight() -> Result<(), String> {
     if !Path::new("/sys/firmware/efi").is_dir() {
-        return Err("Ready OS Installer richiede l'avvio della ISO in modalità UEFI. Riavvia il supporto scegliendo la voce UEFI.".to_owned());
+        return Err("Ready OS Installer requires the ISO to be booted in UEFI mode. Restart the media using its UEFI boot entry.".to_owned());
     }
 
     for tool in [
@@ -273,21 +273,21 @@ fn preflight() -> Result<(), String> {
             MIRROR_PROBE,
         ])
         .status()
-        .map_err(|error| format!("Controllo connessione non riuscito: {error}"))?;
+        .map_err(|error| format!("Could not check the network connection: {error}"))?;
     if !status.success() {
         return Err(
-            "Non riesco a raggiungere i mirror Arch. Configura la rete prima di modificare il disco."
+            "Could not reach the Arch mirrors. Configure the network before modifying the disk."
                 .to_owned(),
         );
     }
 
     match detect_metered_connection() {
         Some(true) => println!(
-            "NetworkManager segnala una connessione a consumo. Il consenso esplicito al download è stato registrato."
+            "NetworkManager reports a metered connection. Explicit download consent has been recorded."
         ),
         Some(false) => println!("NetworkManager segnala una connessione non a consumo."),
         None => println!(
-            "Non è stato possibile determinare se la connessione è a consumo; il consenso esplicito al download è comunque richiesto."
+            "Could not determine whether the connection is metered; explicit download consent is still required."
         ),
     }
 
@@ -298,7 +298,7 @@ fn preflight() -> Result<(), String> {
         .unwrap_or(false)
     {
         return Err(
-            "La directory di destinazione è già un punto di mount. Riavvia il live system e riprova."
+            "The target directory is already a mount point. Restart the live system and try again."
                 .to_owned(),
         );
     }
@@ -316,10 +316,10 @@ fn command_output(program: &str, args: &[&str]) -> Result<String, String> {
     let output = Command::new(program)
         .args(args)
         .output()
-        .map_err(|error| format!("Impossibile avviare {program}: {error}"))?;
+        .map_err(|error| format!("Could not start {program}: {error}"))?;
     if !output.status.success() {
         return Err(format!(
-            "{program} non è riuscito: {}",
+            "{program} failed: {}",
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
@@ -334,7 +334,7 @@ fn ensure_blank_disk(device: &str) -> Result<(), String> {
     )?;
     if !output.trim().is_empty() {
         return Err(
-            "Il disco non ha una tabella GPT ma contiene ancora firme di filesystem o altri dati. Per sicurezza Ready OS non inizializza questo disco."
+            "The disk has no GPT table but still contains filesystem signatures or other data. Ready OS will not initialize it."
                 .to_owned(),
         );
     }
@@ -345,10 +345,10 @@ fn run_checked(program: &str, args: &[String]) -> Result<String, String> {
     let output = Command::new(program)
         .args(args)
         .output()
-        .map_err(|error| format!("Impossibile avviare {program}: {error}"))?;
+        .map_err(|error| format!("Could not start {program}: {error}"))?;
     if !output.status.success() {
         return Err(format!(
-            "{program} non è riuscito: {}",
+            "{program} failed: {}",
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
@@ -361,11 +361,11 @@ fn bytes_argument(value: u64) -> String {
 
 fn inclusive_partition_end(start: u64, size: u64) -> Result<u64, String> {
     if size == 0 {
-        return Err("Dimensione della partizione non valida.".to_owned());
+        return Err("Invalid partition size.".to_owned());
     }
     start
         .checked_add(size - 1)
-        .ok_or_else(|| "Limite finale della partizione non valido.".to_owned())
+        .ok_or_else(|| "Invalid partition end boundary.".to_owned())
 }
 
 fn resolve_created_partition(
@@ -386,7 +386,7 @@ fn resolve_created_partition(
 
     if matches.len() != 1 {
         return Err(format!(
-            "Non riesco ad associare in modo univoco la partizione Ready OS prevista (inizio {} B, dimensione {} B). Nessun filesystem verrà creato.",
+            "Could not uniquely identify the expected Ready OS partition (start {} B, size {} B). No filesystem will be created.",
             planned.start_bytes, planned.size_bytes
         ));
     }
@@ -470,7 +470,7 @@ fn create_partitions(plan: &mut ReadyOsInstallPlan) -> Result<(), String> {
     let device = devices
         .iter()
         .find(|device| device.path == plan.device)
-        .ok_or_else(|| "Il disco è scomparso dopo la creazione delle partizioni.".to_owned())?;
+        .ok_or_else(|| "The disk disappeared after partition creation.".to_owned())?;
     let refreshed = inspect_disk_layout(device).map_err(|error| error.to_string())?;
 
     let (root_number, root_path) = resolve_created_partition(&refreshed, &plan.root, false)?;
@@ -484,11 +484,11 @@ fn create_partitions(plan: &mut ReadyOsInstallPlan) -> Result<(), String> {
     }
 
     require_block_device(&plan.root.path).map_err(|_| {
-        "La nuova partizione Ready OS non è comparsa come dispositivo a blocchi.".to_owned()
+        "The new Ready OS partition did not appear as a block device.".to_owned()
     })?;
     if let Some(esp) = &plan.create_esp {
         require_block_device(&esp.path).map_err(|_| {
-            "La nuova partizione EFI non è comparsa come dispositivo a blocchi.".to_owned()
+            "The new EFI partition did not appear as a block device.".to_owned()
         })?;
     }
 
@@ -499,7 +499,7 @@ fn require_block_device(path: &str) -> Result<(), String> {
     let metadata = fs::metadata(path)
         .map_err(|error| format!("Dispositivo non disponibile {path}: {error}"))?;
     if !metadata.file_type().is_block_device() {
-        return Err(format!("{path} non è un dispositivo a blocchi."));
+        return Err(format!("{path} is not a block device."));
     }
     Ok(())
 }
@@ -511,7 +511,7 @@ fn run_with_secret(program: &str, args: &[&str], secret: &str) -> Result<String,
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|error| format!("Impossibile avviare {program}: {error}"))?;
+        .map_err(|error| format!("Could not start {program}: {error}"))?;
 
     {
         let mut stdin = child
@@ -521,7 +521,7 @@ fn run_with_secret(program: &str, args: &[&str], secret: &str) -> Result<String,
         stdin
             .write_all(secret.as_bytes())
             .and_then(|_| stdin.write_all(b"\n"))
-            .map_err(|error| format!("Impossibile inviare la chiave a {program}: {error}"))?;
+            .map_err(|error| format!("Could not send the key to {program}: {error}"))?;
         drop(stdin);
     }
 
@@ -530,7 +530,7 @@ fn run_with_secret(program: &str, args: &[&str], secret: &str) -> Result<String,
         .map_err(|error| format!("Errore durante {program}: {error}"))?;
     if !output.status.success() {
         return Err(format!(
-            "{program} non è riuscito. Controlla che la passphrase sia valida e riprova."
+            "{program} failed. Check that the passphrase is valid and try again."
         ));
     }
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
@@ -540,7 +540,7 @@ fn hash_password(password: &str) -> Result<String, String> {
     let mut random = [0_u8; 16];
     fs::File::open("/dev/urandom")
         .and_then(|mut file| file.read_exact(&mut random))
-        .map_err(|error| format!("Impossibile generare il sale per la password: {error}"))?;
+        .map_err(|error| format!("Could not generate the password salt: {error}"))?;
     let salt = random
         .iter()
         .map(|byte| format!("{byte:02x}"))
@@ -562,7 +562,7 @@ fn hash_password(password: &str) -> Result<String, String> {
         stdin
             .write_all(password.as_bytes())
             .and_then(|_| stdin.write_all(b"\n"))
-            .map_err(|error| format!("Impossibile creare l'hash della password: {error}"))?;
+            .map_err(|error| format!("Could not create the password hash: {error}"))?;
         drop(stdin);
     }
 
@@ -570,10 +570,10 @@ fn hash_password(password: &str) -> Result<String, String> {
         .wait_with_output()
         .map_err(|error| format!("Errore durante la creazione dell'hash: {error}"))?;
     if !output.status.success() {
-        return Err("OpenSSL non è riuscito a generare l'hash SHA-512 crypt.".to_owned());
+        return Err("OpenSSL could not generate the SHA-512 crypt hash.".to_owned());
     }
     let hash = String::from_utf8(output.stdout)
-        .map_err(|_| "Hash password non UTF-8.".to_owned())?
+        .map_err(|_| "Password hash is not UTF-8.".to_owned())?
         .trim()
         .to_owned();
     if !hash.starts_with("$6$") {
@@ -600,7 +600,7 @@ fn format_and_mount(
     }
 
     let root_device = if let Some(passphrase) = encryption_passphrase {
-        println!("Creo il volume LUKS2 sulla sola nuova partizione Ready OS…");
+        println!("Creating the LUKS2 volume on the new Ready OS partition only…");
         run_with_secret(
             "cryptsetup",
             &[
@@ -635,7 +635,7 @@ fn format_and_mount(
     )?;
 
     fs::create_dir_all(TARGET_MOUNTPOINT)
-        .map_err(|error| format!("Impossibile creare il punto di mount: {error}"))?;
+        .map_err(|error| format!("Could not create the mount point: {error}"))?;
     run_checked(
         "mount",
         &[
@@ -674,7 +674,7 @@ fn format_and_mount(
     ] {
         let target = format!("{TARGET_MOUNTPOINT}/{mountpoint}");
         fs::create_dir_all(&target)
-            .map_err(|error| format!("Impossibile creare {target}: {error}"))?;
+            .map_err(|error| format!("Could not create {target}: {error}"))?;
         run_checked(
             "mount",
             &[
@@ -691,10 +691,10 @@ fn format_and_mount(
         .as_ref()
         .map(|esp| esp.path.as_str())
         .or(plan.reuse_esp.as_deref())
-        .ok_or_else(|| "Partizione EFI non disponibile nel piano.".to_owned())?;
+        .ok_or_else(|| "EFI partition is not available in the plan.".to_owned())?;
     let boot_mount = format!("{TARGET_MOUNTPOINT}/boot");
     fs::create_dir_all(&boot_mount)
-        .map_err(|error| format!("Impossibile creare il punto di mount EFI: {error}"))?;
+        .map_err(|error| format!("Could not create the EFI mount point: {error}"))?;
     run_checked(
         "mount",
         &[
@@ -708,7 +708,7 @@ fn format_and_mount(
     )?;
 
     if encrypted && !Path::new(&format!("/dev/mapper/{ROOT_MAPPER}")).exists() {
-        return Err("Il volume cifrato non è stato attivato.".to_owned());
+        return Err("The encrypted volume was not activated.".to_owned());
     }
 
     Ok(())
@@ -723,7 +723,7 @@ fn run_archinstall(request: &InstallRequest) -> Result<(), String> {
     let directory = Builder::new()
         .prefix("readyos-install-")
         .tempdir_in("/run")
-        .map_err(|error| format!("Impossibile creare la directory privata: {error}"))?;
+        .map_err(|error| format!("Could not create the private directory: {error}"))?;
     let config_path = directory.path().join("config.json");
     let creds_path = directory.path().join("credentials.json");
 
@@ -746,11 +746,11 @@ fn run_archinstall(request: &InstallRequest) -> Result<(), String> {
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
         .status()
-        .map_err(|error| format!("Impossibile avviare Archinstall: {error}"))?;
+        .map_err(|error| format!("Could not start Archinstall: {error}"))?;
 
     if !status.success() {
         return Err(format!(
-            "Archinstall è terminato con il codice {:?}. Il disco non verrà cancellato automaticamente.",
+            "Archinstall exited with code {:?}. The disk will not be erased automatically.",
             status.code()
         ));
     }
@@ -760,19 +760,19 @@ fn run_archinstall(request: &InstallRequest) -> Result<(), String> {
 
 fn write_private_json(path: &Path, value: &serde_json::Value) -> Result<(), String> {
     let bytes = serde_json::to_vec_pretty(value)
-        .map_err(|error| format!("Impossibile serializzare la configurazione: {error}"))?;
+        .map_err(|error| format!("Could not serialize the configuration: {error}"))?;
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(0o600)
         .open(path)
         .map_err(|error| {
-            format!("Impossibile creare un file di configurazione privato: {error}")
+            format!("Could not create a private configuration file: {error}")
         })?;
     file.write_all(&bytes)
-        .map_err(|error| format!("Impossibile scrivere la configurazione: {error}"))?;
+        .map_err(|error| format!("Could not write the configuration: {error}"))?;
     file.sync_all()
-        .map_err(|error| format!("Impossibile sincronizzare la configurazione: {error}"))
+        .map_err(|error| format!("Could not sync the configuration: {error}"))
 }
 
 fn configure_btrfs_boot(root_partition: &str, encrypted: bool) -> Result<(), String> {
@@ -786,12 +786,12 @@ fn configure_btrfs_boot(root_partition: &str, encrypted: bool) -> Result<(), Str
                 .bytes()
                 .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
         {
-            return Err("UUID del volume cifrato non valido.".to_owned());
+            return Err("Invalid encrypted volume UUID.".to_owned());
         }
 
         let mkinitcpio_path = Path::new(TARGET_MOUNTPOINT).join("etc/mkinitcpio.conf");
         let mkinitcpio = fs::read_to_string(&mkinitcpio_path)
-            .map_err(|error| format!("Impossibile leggere mkinitcpio.conf: {error}"))?;
+            .map_err(|error| format!("Could not read mkinitcpio.conf: {error}"))?;
         let hooks_line = mkinitcpio
             .lines()
             .find(|line| line.trim_start().starts_with("HOOKS="))
@@ -820,21 +820,21 @@ fn configure_btrfs_boot(root_partition: &str, encrypted: bool) -> Result<(), Str
             (new_hooks, format!("cryptdevice=UUID={uuid}:{ROOT_MAPPER}"))
         } else {
             return Err(
-                "Gli hook initramfs non usano né systemd né udev; configurazione LUKS non supportata."
+                "The initramfs hooks use neither systemd nor udev; this LUKS configuration is unsupported."
                     .to_owned(),
             );
         };
 
         let updated = mkinitcpio.replacen(hooks_line, &new_hooks, 1);
         fs::write(&mkinitcpio_path, updated)
-            .map_err(|error| format!("Impossibile aggiornare mkinitcpio.conf: {error}"))?;
+            .map_err(|error| format!("Could not update mkinitcpio.conf: {error}"))?;
 
         kernel_args = format!("{luks_arguments} root=/dev/mapper/{ROOT_MAPPER} {kernel_args}");
     }
 
     let grub_path = Path::new(TARGET_MOUNTPOINT).join("etc/default/grub");
     let grub = fs::read_to_string(&grub_path)
-        .map_err(|error| format!("Impossibile leggere la configurazione GRUB: {error}"))?;
+        .map_err(|error| format!("Could not read the GRUB configuration: {error}"))?;
     let assignment = format!("GRUB_CMDLINE_LINUX=\"{kernel_args}\"");
     let mut replaced = false;
     let mut lines = Vec::new();
@@ -850,7 +850,7 @@ fn configure_btrfs_boot(root_partition: &str, encrypted: bool) -> Result<(), Str
         lines.push(assignment);
     }
     fs::write(&grub_path, lines.join("\n") + "\n")
-        .map_err(|error| format!("Impossibile aggiornare GRUB: {error}"))?;
+        .map_err(|error| format!("Could not update GRUB: {error}"))?;
 
     if encrypted {
         run_checked(
@@ -878,7 +878,7 @@ fn configure_btrfs_boot(root_partition: &str, encrypted: bool) -> Result<(), Str
 fn brand_installed_system() -> Result<(), String> {
     let release_path = Path::new(TARGET_MOUNTPOINT).join("usr/lib/os-release");
     let current = fs::read_to_string(&release_path)
-        .map_err(|error| format!("Impossibile leggere os-release: {error}"))?;
+        .map_err(|error| format!("Could not read os-release: {error}"))?;
     let mut values = Vec::new();
     let mut saw_name = false;
     let mut saw_pretty = false;
@@ -922,11 +922,11 @@ fn brand_installed_system() -> Result<(), String> {
     }
 
     fs::write(&release_path, values.join("\n") + "\n")
-        .map_err(|error| format!("Impossibile aggiornare os-release: {error}"))?;
+        .map_err(|error| format!("Could not update os-release: {error}"))?;
 
     let ready_release = Path::new(TARGET_MOUNTPOINT).join("etc/readyos-release");
     fs::write(ready_release, "Ready OS\nArch Linux base\nPlasma desktop\n")
-        .map_err(|error| format!("Impossibile creare readyos-release: {error}"))?;
+        .map_err(|error| format!("Could not create readyos-release: {error}"))?;
 
     Ok(())
 }
