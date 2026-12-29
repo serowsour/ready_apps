@@ -467,9 +467,10 @@ fn build_ui(app: &Application, query: Option<String>) {
     }
 
     let trust = Label::new(Some(&format!(
-        "{}\nChannel: {} · {}",
+        "{}\nChannel: {}\nRepository: {}\n{}",
         tr("Package installation remains disabled until Ready OS publishes signed packages and verifies repository metadata."),
         release_index.channel,
+        release_index.repository,
         release_index.description
     )));
     trust.set_wrap(true);
