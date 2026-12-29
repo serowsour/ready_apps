@@ -156,7 +156,7 @@ pub fn format_report(snapshot: &SystemSnapshot) -> String {
         .unwrap_or_else(|| "Unavailable".to_owned());
 
     format!(
-        "Sistema: {}\nKernel: {}\nArchitettura: {}\nMemoria: {}\nCarico medio (1/5/15 min): {}",
+        "System: {}\nKernel: {}\nArchitecture: {}\nMemory: {}\nLoad average (1/5/15 min): {}",
         snapshot.os_name, snapshot.kernel, snapshot.architecture, memory, load
     )
 }
