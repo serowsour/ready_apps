@@ -1,8 +1,8 @@
+use gst::prelude::*;
+use gstreamer as gst;
 use gtk::glib;
 use gtk::prelude::*;
 use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Label, Orientation};
-use gstreamer as gst;
-use gst::prelude::*;
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 const APP_ID: &str = "org.readyos.camera";
@@ -123,10 +123,7 @@ fn build_ui(app: &Application) {
         if let Some(message) = message {
             match message.view() {
                 gst::MessageView::Error(error) => {
-                    let description = format!(
-                        "Anteprima interrotta: {}",
-                        error.error()
-                    );
+                    let description = format!("Anteprima interrotta: {}", error.error());
                     if let Some(active_pipeline) = poll_pipeline.borrow_mut().take() {
                         stop_preview(active_pipeline);
                     }
