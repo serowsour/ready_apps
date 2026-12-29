@@ -13,6 +13,10 @@ members = [
   "apps/ready-clock",
   "apps/readyos-update-agent",
   "apps/ready-capture",
+  "apps/ready-chess",
+  "apps/ready-app-store",
+  "apps/ready-gaming-zone",
+  "apps/ready-recorder",
 ]
 resolver = "3"
 
