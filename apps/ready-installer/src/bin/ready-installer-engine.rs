@@ -122,7 +122,10 @@ fn parse_request_argument() -> Result<PathBuf, String> {
         .next()
         .ok_or_else(|| "Missing request path.".to_owned())?;
     if flag != "--request" || args.next().is_some() {
-        return Err("Usage: ready-installer-engine --request /run/user/UID/readyos-install-….json".to_owned());
+        return Err(
+            "Usage: ready-installer-engine --request /run/user/UID/readyos-install-….json"
+                .to_owned(),
+        );
     }
     Ok(PathBuf::from(path))
 }
@@ -137,7 +140,10 @@ fn read_secure_request(path: &Path) -> Result<InstallRequest, String> {
 
     let expected_runtime_dir = PathBuf::from(format!("/run/user/{requester}"));
     if path.parent() != Some(expected_runtime_dir.as_path()) {
-        return Err("The request must be stored in the requesting user's private runtime directory.".to_owned());
+        return Err(
+            "The request must be stored in the requesting user's private runtime directory."
+                .to_owned(),
+        );
     }
     let runtime_metadata = fs::symlink_metadata(&expected_runtime_dir)
         .map_err(|error| format!("Could not inspect the user's runtime directory: {error}"))?;
@@ -145,7 +151,9 @@ fn read_secure_request(path: &Path) -> Result<InstallRequest, String> {
         || runtime_metadata.uid() != requester
         || runtime_metadata.mode() & 0o077 != 0
     {
-        return Err("The user's runtime directory is not private or has invalid ownership.".to_owned());
+        return Err(
+            "The user's runtime directory is not private or has invalid ownership.".to_owned(),
+        );
     }
 
     let file_name = path
