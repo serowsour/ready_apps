@@ -2,8 +2,8 @@ use gst::prelude::*;
 use gstreamer as gst;
 use gtk::glib;
 use gtk::prelude::*;
-use readyos_ui::{install_styles, tr};
 use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Label, Orientation};
+use readyos_ui::{install_styles, tr};
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 const APP_ID: &str = "org.readyos.camera";
