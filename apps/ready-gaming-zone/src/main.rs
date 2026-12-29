@@ -19,9 +19,14 @@ fn data_directories() -> Vec<PathBuf> {
         directories.push(PathBuf::from(home).join(".local/share"));
     }
 
-    let system_dirs = std::env::var("XDG_DATA_DIRS")
-        .unwrap_or_else(|_| "/usr/local/share:/usr/share".to_owned());
-    directories.extend(system_dirs.split(':').filter(|value| !value.is_empty()).map(PathBuf::from));
+    let system_dirs =
+        std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".to_owned());
+    directories.extend(
+        system_dirs
+            .split(':')
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from),
+    );
     directories
 }
 
@@ -41,7 +46,9 @@ fn collect_desktop_files(directory: &Path, depth: usize, output: &mut Vec<PathBu
         if kind.is_dir() {
             collect_desktop_files(&path, depth + 1, output);
         } else if kind.is_file()
-            && path.extension().is_some_and(|extension| extension == "desktop")
+            && path
+                .extension()
+                .is_some_and(|extension| extension == "desktop")
         {
             output.push(path);
         }
