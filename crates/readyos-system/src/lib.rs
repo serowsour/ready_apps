@@ -8,8 +8,7 @@ pub struct MemoryInfo {
 
 impl MemoryInfo {
     pub fn available_ratio(&self) -> Option<f64> {
-        (self.total_bytes > 0)
-            .then(|| self.available_bytes as f64 / self.total_bytes as f64)
+        (self.total_bytes > 0).then(|| self.available_bytes as f64 / self.total_bytes as f64)
     }
 }
 
@@ -61,7 +60,11 @@ pub fn parse_load_average(contents: &str) -> Option<[f64; 3]> {
         .map(str::parse::<f64>)
         .collect::<Result<_, _>>()
         .ok()?;
-    if values.len() != 3 || values.iter().any(|value| !value.is_finite() || *value < 0.0) {
+    if values.len() != 3
+        || values
+            .iter()
+            .any(|value| !value.is_finite() || *value < 0.0)
+    {
         return None;
     }
     Some([values[0], values[1], values[2]])
@@ -115,15 +118,20 @@ pub fn recommendations(snapshot: &SystemSnapshot) -> Vec<String> {
                     .to_owned(),
             );
         }
-        Some(_) => advice.push("La memoria non mostra una pressione critica dai dati disponibili.".to_owned()),
+        Some(_) => advice
+            .push("La memoria non mostra una pressione critica dai dati disponibili.".to_owned()),
         None => advice.push("Non è stato possibile leggere i dati della memoria.".to_owned()),
     }
 
     match snapshot.load_average {
         Some(load) if load[0] > 4.0 => {
-            advice.push("Il carico recente è elevato. Controlla quali attività stanno lavorando.".to_owned());
+            advice.push(
+                "Il carico recente è elevato. Controlla quali attività stanno lavorando."
+                    .to_owned(),
+            );
         }
-        Some(_) => advice.push("Il carico medio non segnala un valore elevato in questa lettura.".to_owned()),
+        Some(_) => advice
+            .push("Il carico medio non segnala un valore elevato in questa lettura.".to_owned()),
         None => advice.push("Il carico medio non è disponibile.".to_owned()),
     }
 
@@ -159,11 +167,15 @@ pub fn format_report(snapshot: &SystemSnapshot) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{MemoryInfo, SystemSnapshot, format_report, parse_load_average, parse_meminfo, parse_os_release, recommendations};
+    use super::{
+        MemoryInfo, SystemSnapshot, format_report, parse_load_average, parse_meminfo,
+        parse_os_release, recommendations,
+    };
 
     #[test]
     fn parses_meminfo_without_assuming_field_order() {
-        let parsed = parse_meminfo("MemAvailable: 512000 kB\nBuffers: 100 kB\nMemTotal: 1024000 kB\n");
+        let parsed =
+            parse_meminfo("MemAvailable: 512000 kB\nBuffers: 100 kB\nMemTotal: 1024000 kB\n");
         assert_eq!(
             parsed,
             Some(MemoryInfo {
@@ -187,13 +199,19 @@ mod tests {
 
     #[test]
     fn parses_only_the_three_load_averages() {
-        assert_eq!(parse_load_average("0.12 0.34 0.56 2/100 1234"), Some([0.12, 0.34, 0.56]));
+        assert_eq!(
+            parse_load_average("0.12 0.34 0.56 2/100 1234"),
+            Some([0.12, 0.34, 0.56])
+        );
         assert!(parse_load_average("bad 0.3 0.4").is_none());
     }
 
     #[test]
     fn parses_os_release_as_data_not_shell() {
-        assert_eq!(parse_os_release("NAME=Example\nPRETTY_NAME=\"Ready OS\"\n"), "Ready OS");
+        assert_eq!(
+            parse_os_release("NAME=Example\nPRETTY_NAME=\"Ready OS\"\n"),
+            "Ready OS"
+        );
         assert_eq!(parse_os_release("NAME=Example\n"), "Linux");
     }
 
