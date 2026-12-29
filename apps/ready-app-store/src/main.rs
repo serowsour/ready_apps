@@ -2,11 +2,14 @@ use gtk::prelude::*;
 use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, Label, Orientation};
 use readyos_ui::{install_styles, tr};
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::process::Command;
 
 const APP_ID: &str = "org.readyos.app-store";
 const SOURCE_CATALOG: &str =
     "https://raw.githubusercontent.com/serowsour/ready_apps/main/apps/catalog.json";
+const SOURCE_RELEASE_INDEX: &str =
+    "https://raw.githubusercontent.com/serowsour/ready_apps/main/apps/releases/index.json";
 
 #[derive(Clone, Debug, Deserialize)]
 struct Catalog {
@@ -22,23 +25,49 @@ struct AppRecord {
     package: Option<String>,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+struct ReleaseIndex {
+    schema_version: u32,
+    channel: String,
+    repository: String,
+    description: String,
+    apps: Vec<ReleaseRecord>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct ReleaseRecord {
+    id: String,
+    package: String,
+    latest_version: String,
+    latest_package_version: String,
+    releases: Vec<ReleaseEntry>,
+    installable: bool,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct ReleaseEntry {
+    version: String,
+    manifest: String,
+}
+
 #[derive(Clone, Debug)]
 struct AppStatus {
     record: AppRecord,
+    release: Option<ReleaseRecord>,
     installed_version: Option<String>,
     latest_version: String,
+    latest_package_version: String,
     update_available: bool,
     catalog_is_remote: bool,
+    release_index_is_remote: bool,
 }
 
 fn label(text: &str) -> Label {
     Label::new(Some(tr(text).as_ref()))
 }
 
-fn fetch_catalog() -> (Catalog, bool) {
-    // The remote manifest is untrusted display metadata. It is never executed,
-    // used as a package URL, or allowed to authorize package installation.
-    let remote = Command::new("curl")
+fn fetch_https(url: &str) -> Option<Vec<u8>> {
+    let output = Command::new("curl")
         .args([
             "--fail",
             "--silent",
@@ -51,18 +80,47 @@ fn fetch_catalog() -> (Catalog, bool) {
             "--proto",
             "=https",
             "--tlsv1.2",
-            SOURCE_CATALOG,
+            url,
         ])
         .output()
-        .ok()
-        .filter(|output| output.status.success())
-        .and_then(|output| serde_json::from_slice::<Catalog>(&output.stdout).ok());
+        .ok()?;
+
+    output.status.success().then_some(output.stdout)
+}
+
+fn fetch_catalog() -> (Catalog, bool) {
+    // The catalog is untrusted display metadata. It is never executed or used
+    // as a package URL, and it cannot authorize a package transaction.
+    let remote = fetch_https(SOURCE_CATALOG)
+        .and_then(|bytes| serde_json::from_slice::<Catalog>(&bytes).ok());
 
     match remote {
         Some(catalog) => (catalog, true),
         None => (
             serde_json::from_str(include_str!("../../catalog.json"))
                 .unwrap_or(Catalog { apps: Vec::new() }),
+            false,
+        ),
+    }
+}
+
+fn fetch_release_index() -> (ReleaseIndex, bool) {
+    // The version index is also display-only until signatures and binary
+    // artifacts are published by the Ready OS package repository.
+    let remote = fetch_https(SOURCE_RELEASE_INDEX)
+        .and_then(|bytes| serde_json::from_slice::<ReleaseIndex>(&bytes).ok());
+
+    match remote {
+        Some(index) if index.schema_version == 1 => (index, true),
+        _ => (
+            serde_json::from_str(include_str!("../../releases/index.json"))
+                .unwrap_or(ReleaseIndex {
+                    schema_version: 1,
+                    channel: "source-preview".to_owned(),
+                    repository: "https://github.com/serowsour/ready_apps".to_owned(),
+                    description: "Local release metadata is unavailable.".to_owned(),
+                    apps: Vec::new(),
+                }),
             false,
         ),
     }
@@ -76,24 +134,29 @@ fn safe_package_name(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || b"-_.+".contains(&byte))
 }
 
-fn installed_version(package: &str) -> Option<String> {
-    if !safe_package_name(package) {
-        return None;
-    }
-    let output = Command::new("pacman").args(["-Q", package]).output().ok()?;
+fn installed_versions() -> HashMap<String, String> {
+    let Ok(output) = Command::new("pacman").arg("-Q").output() else {
+        return HashMap::new();
+    };
     if !output.status.success() {
-        return None;
+        return HashMap::new();
     }
-    String::from_utf8(output.stdout)
-        .ok()?
-        .split_whitespace()
-        .nth(1)
-        .map(ToOwned::to_owned)
+
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| {
+            let mut fields = line.split_whitespace();
+            let package = fields.next()?;
+            let version = fields.next()?;
+            safe_package_name(package).then(|| (package.to_owned(), version.to_owned()))
+        })
+        .collect()
 }
 
 fn version_parts(value: &str) -> Vec<u64> {
     let (epoch, value) = value.split_once(':').unwrap_or(("0", value));
     let (version, release) = value.split_once('-').unwrap_or((value, "0"));
+
     std::iter::once(epoch.parse::<u64>().unwrap_or(0))
         .chain(
             version
@@ -114,6 +177,9 @@ fn is_newer(candidate: &str, installed: &str) -> bool {
         return result > 0;
     }
 
+    // The Ready source-preview packages use numeric version components. If a
+    // future release uses a richer Arch pkgver, the installed vercmp utility
+    // remains authoritative.
     version_parts(candidate) > version_parts(installed)
 }
 
@@ -133,26 +199,58 @@ fn find_app(catalog: &Catalog, query: &str) -> Option<AppRecord> {
         .cloned()
 }
 
-fn app_status(record: AppRecord, catalog_is_remote: bool) -> AppStatus {
-    let package = record.package.as_deref().unwrap_or(&record.id);
-    let installed = installed_version(package);
-    let latest = record.version.clone();
-    let update_available = installed
-        .as_deref()
-        .is_some_and(|current| is_newer(&latest, current));
+fn find_release(index: &ReleaseIndex, app_id: &str) -> Option<ReleaseRecord> {
+    index
+        .apps
+        .iter()
+        .find(|release| release.id.eq_ignore_ascii_case(app_id))
+        .cloned()
+}
+
+fn app_status(
+    record: AppRecord,
+    release: Option<ReleaseRecord>,
+    installed: &HashMap<String, String>,
+    catalog_is_remote: bool,
+    release_index_is_remote: bool,
+) -> AppStatus {
+    let package = release
+        .as_ref()
+        .map(|entry| entry.package.as_str())
+        .or(record.package.as_deref())
+        .unwrap_or(&record.id);
+    let installed_version = installed.get(package).cloned();
+    let latest_version = release
+        .as_ref()
+        .map(|entry| entry.latest_version.clone())
+        .unwrap_or_else(|| record.version.clone());
+    let latest_package_version = release
+        .as_ref()
+        .map(|entry| entry.latest_package_version.clone())
+        .unwrap_or_else(|| format!("{}-1", record.version));
+    let update_available = release.is_some()
+        && installed_version
+            .as_deref()
+            .is_some_and(|current| is_newer(&latest_package_version, current));
 
     AppStatus {
         record,
-        installed_version: installed,
-        latest_version: latest,
+        release,
+        installed_version,
+        latest_version,
+        latest_package_version,
         update_available,
         catalog_is_remote,
+        release_index_is_remote,
     }
 }
 
 fn build_ui(app: &Application, query: Option<String>) {
     install_styles();
+
     let (catalog, catalog_is_remote) = fetch_catalog();
+    let (release_index, release_index_is_remote) = fetch_release_index();
+    let installed = installed_versions();
 
     let root = GtkBox::new(Orientation::Vertical, 10);
     root.set_margin_top(20);
@@ -171,8 +269,22 @@ fn build_ui(app: &Application, query: Option<String>) {
     subtitle.add_css_class("dim-label");
     root.append(&subtitle);
 
+    let feedback = Label::new(None);
+    feedback.set_wrap(true);
+    feedback.set_halign(gtk::Align::Start);
+    root.append(&feedback);
+
     if let Some(query) = query {
-        match find_app(&catalog, &query).map(|record| app_status(record, catalog_is_remote)) {
+        match find_app(&catalog, &query).map(|record| {
+            let release = find_release(&release_index, &record.id);
+            app_status(
+                record,
+                release,
+                &installed,
+                catalog_is_remote,
+                release_index_is_remote,
+            )
+        }) {
             Some(status) => {
                 let name = Label::new(Some(&status.record.name));
                 name.add_css_class("title-3");
@@ -180,45 +292,90 @@ fn build_ui(app: &Application, query: Option<String>) {
                 root.append(&name);
 
                 let package = status
-                    .record
-                    .package
-                    .as_deref()
+                    .release
+                    .as_ref()
+                    .map(|release| release.package.as_str())
+                    .or(status.record.package.as_deref())
                     .unwrap_or(&status.record.id);
-                let source = if status.catalog_is_remote {
-                    tr("Ready Apps repository")
+                let catalog_source = if status.catalog_is_remote {
+                    tr("Ready Apps catalog")
                 } else {
                     tr("Local catalog (offline fallback)")
                 };
+                let release_source = if status.release_index_is_remote {
+                    tr("Remote release index")
+                } else {
+                    tr("Bundled release index")
+                };
                 let info = Label::new(Some(&format!(
-                    "Package: {package}\nLatest catalog version: {}\nInstalled version: {}\nRelease status: {}\nCatalog source: {}",
+                    "Package: {package}\nApp version: {}\nPackage version: {}\nInstalled version: {}\nRelease status: {}\nCatalog: {}\nRelease index: {}",
                     status.latest_version,
-                    status
-                        .installed_version
-                        .as_deref()
-                        .unwrap_or("Not installed"),
+                    status.latest_package_version,
+                    status.installed_version.as_deref().unwrap_or("Not installed"),
                     status.record.status,
-                    source
+                    catalog_source,
+                    release_source
                 )));
                 info.set_halign(gtk::Align::Start);
                 info.set_wrap(true);
                 root.append(&info);
 
                 if status.update_available {
-                    let update = label("A newer version is available. Review it in Ready Store.");
+                    let update = label("A newer version is available.");
                     update.add_css_class("heading");
                     update.set_halign(gtk::Align::Start);
                     root.append(&update);
+
+                    let review = Button::with_label(tr("Review update").as_ref());
+                    let feedback = feedback.clone();
+                    let latest = status.latest_version.clone();
+                    let package_version = status.latest_package_version.clone();
+                    let installable = status
+                        .release
+                        .as_ref()
+                        .is_some_and(|release| release.installable);
+                    review.connect_clicked(move |_| {
+                        let message = if installable {
+                            format!(
+                                "{}: {latest} ({package_version}). {}",
+                                tr("Update found"),
+                                tr("A signed package transaction is not configured in this build.")
+                            )
+                        } else {
+                            format!(
+                                "{}: {latest} ({package_version}). {}",
+                                tr("Update found"),
+                                tr("This release contains source metadata only; no signed binary package is available.")
+                            )
+                        };
+                        feedback.set_text(&message);
+                    });
+                    root.append(&review);
                 } else if status.installed_version.is_some() {
-                    let current = label("This app is already at the catalog version.");
+                    let current = label("This app is already at the latest catalog version.");
                     current.set_halign(gtk::Align::Start);
                     root.append(&current);
                 } else {
-                    let not_installed = label(
-                        "This app is listed, but no signed install package is currently configured.",
-                    );
+                    let not_installed =
+                        label("This app is listed, but no signed install package is available.");
                     not_installed.set_halign(gtk::Align::Start);
                     not_installed.set_wrap(true);
                     root.append(&not_installed);
+                }
+
+                if let Some(release) = status.release {
+                    let history = Label::new(Some(&format!(
+                        "Version history: {} release(s). Latest manifest: {}",
+                        release.releases.len(),
+                        release
+                            .releases
+                            .last()
+                            .map(|entry| format!("{} · {}", entry.version, entry.manifest))
+                            .unwrap_or_else(|| tr("No release manifest").into_owned())
+                    )));
+                    history.set_wrap(true);
+                    history.set_halign(gtk::Align::Start);
+                    root.append(&history);
                 }
             }
             None => {
@@ -231,17 +388,90 @@ fn build_ui(app: &Application, query: Option<String>) {
             }
         }
     } else {
-        let listing = Label::new(Some(&format!(
-            "{} applications in the catalog.",
-            catalog.apps.len()
+        let mut statuses: Vec<AppStatus> = catalog
+            .apps
+            .iter()
+            .cloned()
+            .map(|record| {
+                let release = find_release(&release_index, &record.id);
+                app_status(
+                    record,
+                    release,
+                    &installed,
+                    catalog_is_remote,
+                    release_index_is_remote,
+                )
+            })
+            .collect();
+        statuses.sort_by(|left, right| {
+            right
+                .update_available
+                .cmp(&left.update_available)
+                .then_with(|| left.record.name.cmp(&right.record.name))
+        });
+
+        let updates = statuses
+            .iter()
+            .filter(|status| status.update_available)
+            .count();
+        let summary = Label::new(Some(&format!(
+            "{} applications · {} update(s) available.",
+            statuses.len(),
+            updates
         )));
-        listing.set_halign(gtk::Align::Start);
-        root.append(&listing);
+        summary.set_halign(gtk::Align::Start);
+        root.append(&summary);
+
+        if updates == 0 {
+            let empty = label("No Ready OS application updates were found.");
+            empty.set_halign(gtk::Align::Start);
+            root.append(&empty);
+        }
+
+        for status in statuses {
+            let row = GtkBox::new(Orientation::Horizontal, 8);
+            let current = status
+                .installed_version
+                .as_deref()
+                .unwrap_or("Not installed");
+            let line = Label::new(Some(&format!(
+                "{} · {} · installed: {} · latest: {}",
+                status.record.name,
+                status.record.status,
+                current,
+                status.latest_package_version
+            )));
+            line.set_halign(gtk::Align::Start);
+            line.set_hexpand(true);
+            line.set_wrap(true);
+            row.append(&line);
+
+            if status.update_available {
+                let review = Button::with_label(tr("Review").as_ref());
+                let feedback = feedback.clone();
+                let name = status.record.name.clone();
+                let latest = status.latest_version.clone();
+                review.connect_clicked(move |_| {
+                    feedback.set_text(&format!(
+                        "{}: {} · {}. {}",
+                        tr("Update found"),
+                        name,
+                        latest,
+                        tr("Open this app with ready -S to review its release details.")
+                    ));
+                });
+                row.append(&review);
+            }
+            root.append(&row);
+        }
     }
 
-    let trust = label(
-        "Package installation is disabled until Ready OS publishes signed packages and verifies repository metadata. Remote catalog data is display-only.",
-    );
+    let trust = Label::new(Some(&format!(
+        "{}\nChannel: {} · {}",
+        tr("Package installation remains disabled until Ready OS publishes signed packages and verifies repository metadata."),
+        release_index.channel,
+        release_index.description
+    )));
     trust.set_wrap(true);
     trust.set_halign(gtk::Align::Start);
     trust.add_css_class("dim-label");
@@ -253,9 +483,9 @@ fn build_ui(app: &Application, query: Option<String>) {
 
     let window = ApplicationWindow::builder()
         .application(app)
-        .title("Ready Store")
-        .default_width(520)
-        .default_height(340)
+        .title(tr("Ready Store").as_ref())
+        .default_width(620)
+        .default_height(500)
         .child(&root)
         .build();
     close.connect_clicked({
@@ -287,16 +517,39 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{AppRecord, Catalog, find_app, is_newer, safe_package_name, version_parts};
+    use super::{
+        AppRecord, Catalog, ReleaseIndex, find_app, find_release, is_newer, safe_package_name,
+        version_parts,
+    };
 
     fn sample() -> Catalog {
         Catalog {
             apps: vec![AppRecord {
                 id: "ready-gallery".to_owned(),
                 name: "Ready Gallery".to_owned(),
-                version: "0.2.0".to_owned(),
+                version: "0.1.0".to_owned(),
                 status: "prototype".to_owned(),
                 package: Some("ready-gallery".to_owned()),
+            }],
+        }
+    }
+
+    fn sample_release_index() -> ReleaseIndex {
+        ReleaseIndex {
+            schema_version: 1,
+            channel: "source-preview".to_owned(),
+            repository: "https://github.com/serowsour/ready_apps".to_owned(),
+            description: "Source-only metadata".to_owned(),
+            apps: vec![super::ReleaseRecord {
+                id: "ready-gallery".to_owned(),
+                package: "ready-gallery".to_owned(),
+                latest_version: "0.2.0".to_owned(),
+                latest_package_version: "0.2.0-1".to_owned(),
+                releases: vec![super::ReleaseEntry {
+                    version: "0.2.0".to_owned(),
+                    manifest: "apps/releases/ready-gallery/0.2.0/manifest.json".to_owned(),
+                }],
+                installable: false,
             }],
         }
     }
@@ -309,10 +562,16 @@ mod tests {
     }
 
     #[test]
-    fn detects_version_updates_without_installing_them() {
-        assert!(is_newer("0.2.0", "0.1.9-1"));
-        assert!(!is_newer("0.1.0", "0.1.0-2"));
-        assert!(!is_newer("0.1.0", "0.2.0-1"));
+    fn finds_the_latest_release_record_for_an_app() {
+        assert!(find_release(&sample_release_index(), "ready-gallery").is_some());
+        assert!(find_release(&sample_release_index(), "ready-notes").is_none());
+    }
+
+    #[test]
+    fn detects_arch_package_updates() {
+        assert!(is_newer("0.2.0-1", "0.1.9-1"));
+        assert!(!is_newer("0.1.0-1", "0.1.0-1"));
+        assert!(!is_newer("0.1.0-1", "0.2.0-1"));
     }
 
     #[test]
