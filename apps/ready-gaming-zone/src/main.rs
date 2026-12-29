@@ -1,0 +1,172 @@
+use gtk::gio;
+use gtk::gio::prelude::*;
+use gtk::prelude::*;
+use gtk::{Application, ApplicationWindow, Box as GtkBox, Label, Orientation, ScrolledWindow};
+use std::{
+    collections::BTreeSet,
+    fs,
+    path::{Path, PathBuf},
+};
+
+const APP_ID: &str = "org.readyos.gaming-zone";
+const MAX_SCAN_DEPTH: usize = 5;
+
+fn data_directories() -> Vec<PathBuf> {
+    let mut directories = Vec::new();
+    if let Some(home) = std::env::var_os("XDG_DATA_HOME") {
+        directories.push(PathBuf::from(home));
+    } else if let Some(home) = std::env::var_os("HOME") {
+        directories.push(PathBuf::from(home).join(".local/share"));
+    }
+
+    let system_dirs = std::env::var("XDG_DATA_DIRS")
+        .unwrap_or_else(|_| "/usr/local/share:/usr/share".to_owned());
+    directories.extend(system_dirs.split(':').filter(|value| !value.is_empty()).map(PathBuf::from));
+    directories
+}
+
+fn collect_desktop_files(directory: &Path, depth: usize, output: &mut Vec<PathBuf>) {
+    if depth > MAX_SCAN_DEPTH {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(directory) else {
+        return;
+    };
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        if kind.is_dir() {
+            collect_desktop_files(&path, depth + 1, output);
+        } else if kind.is_file()
+            && path.extension().is_some_and(|extension| extension == "desktop")
+        {
+            output.push(path);
+        }
+    }
+}
+
+fn is_game_categories(categories: &str) -> bool {
+    categories.split(';').any(|value| value == "Game")
+}
+
+fn installed_games() -> Vec<gio::DesktopAppInfo> {
+    let mut files = Vec::new();
+    for directory in data_directories() {
+        collect_desktop_files(&directory.join("applications"), 0, &mut files);
+    }
+    files.sort();
+
+    let mut seen_names = BTreeSet::new();
+    let mut games = Vec::new();
+    for path in files {
+        let Some(info) = gio::DesktopAppInfo::from_filename(&path) else {
+            continue;
+        };
+        if info.is_hidden() || info.boolean("NoDisplay") {
+            continue;
+        }
+        let Some(categories) = info.categories() else {
+            continue;
+        };
+        if !is_game_categories(categories.as_str()) {
+            continue;
+        }
+        let name = info.name().to_string();
+        if seen_names.insert(name) {
+            games.push(info);
+        }
+    }
+    games
+}
+
+fn build_ui(app: &Application) {
+    let root = GtkBox::new(Orientation::Vertical, 10);
+    root.set_margin_top(18);
+    root.set_margin_bottom(18);
+    root.set_margin_start(18);
+    root.set_margin_end(18);
+
+    let title = Label::new(Some("Ready Gaming Zone"));
+    title.add_css_class("title-2");
+    title.set_halign(gtk::Align::Start);
+    root.append(&title);
+
+    let explanation = Label::new(Some(
+        "Qui trovi i giochi già installati nel sistema. Ready Gaming Zone non scarica giochi e non esegue script di cataloghi esterni.",
+    ));
+    explanation.set_wrap(true);
+    explanation.set_halign(gtk::Align::Start);
+    explanation.add_css_class("dim-label");
+    root.append(&explanation);
+
+    let list = GtkBox::new(Orientation::Vertical, 6);
+    let games = installed_games();
+    if games.is_empty() {
+        let empty = Label::new(Some(
+            "Nessun gioco installato è stato trovato nei menu applicazione.",
+        ));
+        empty.set_halign(gtk::Align::Start);
+        empty.add_css_class("dim-label");
+        list.append(&empty);
+    }
+
+    for game in games {
+        let name = game.name().to_string();
+        let row = GtkBox::new(Orientation::Horizontal, 10);
+        let label = Label::new(Some(&name));
+        label.set_halign(gtk::Align::Start);
+        label.set_hexpand(true);
+        row.append(&label);
+
+        let launch = gtk::Button::with_label("Avvia");
+        let status = Label::new(Some(""));
+        status.set_halign(gtk::Align::End);
+        let app_info = game.clone();
+        let status_label = status.clone();
+        launch.connect_clicked(move |_| {
+            match app_info.launch(&[], None::<&gio::AppLaunchContext>) {
+                Ok(()) => status_label.set_text("Avvio richiesto"),
+                Err(error) => status_label.set_text(&format!("Avvio non riuscito: {error}")),
+            }
+        });
+        row.append(&launch);
+        row.append(&status);
+        list.append(&row);
+    }
+
+    let scroller = ScrolledWindow::new();
+    scroller.set_vexpand(true);
+    scroller.set_child(Some(&list));
+    root.append(&scroller);
+
+    let window = ApplicationWindow::builder()
+        .application(app)
+        .title("Ready Gaming Zone")
+        .default_width(680)
+        .default_height(460)
+        .child(&root)
+        .build();
+    window.present();
+}
+
+fn main() {
+    let app = Application::builder().application_id(APP_ID).build();
+    app.connect_activate(build_ui);
+    app.run();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_game_categories;
+
+    #[test]
+    fn recognizes_game_category_only_as_a_complete_token() {
+        assert!(is_game_categories("Utility;Game;"));
+        assert!(is_game_categories("Game;"));
+        assert!(!is_game_categories("Gaming;Utility;"));
+        assert!(!is_game_categories("Utility;"));
+    }
+}
