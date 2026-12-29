@@ -1,5 +1,5 @@
 use ready_installer_core::{
-    InstallRequest, ReadyOsInstallPlan, TARGET_MOUNTPOINT, archinstall_config,
+    DiskLayout, InstallRequest, PartitionPlan, ReadyOsInstallPlan, TARGET_MOUNTPOINT, archinstall_config,
     archinstall_credentials, build_readyos_install_plan, inspect_devices, inspect_disk_layout,
 };
 use std::{
@@ -73,7 +73,7 @@ fn run() -> Result<(), String> {
         );
     }
 
-    let plan = build_readyos_install_plan(&fresh_layout, &request.selected_space)
+    let mut plan = build_readyos_install_plan(&fresh_layout, &request.selected_space)
         .map_err(|error| error.to_string())?;
 
     if plan.create_gpt {
@@ -85,7 +85,7 @@ fn run() -> Result<(), String> {
 
     let encrypted = request.is_encrypted();
     let result = (|| {
-        create_partitions(&plan)?;
+        create_partitions(&mut plan)?;
         format_and_mount(&plan, encrypted, request.encryption_passphrase.as_deref())?;
 
         println!("Creo la configurazione Ready OS e installo il sistema Arch di base…");
@@ -292,7 +292,33 @@ fn bytes_argument(value: u64) -> String {
     format!("{value}B")
 }
 
-fn create_partitions(plan: &ReadyOsInstallPlan) -> Result<(), String> {
+fn resolve_created_partition(
+    layout: &DiskLayout,
+    planned: &PartitionPlan,
+    expect_esp: bool,
+) -> Result<(u32, String), String> {
+    let size_tolerance = layout.sector_size.max(512).saturating_mul(2);
+    let matches: Vec<_> = layout
+        .partitions
+        .iter()
+        .filter(|partition| {
+            partition.start == planned.start_bytes
+                && partition.size.abs_diff(planned.size_bytes) <= size_tolerance
+                && (!expect_esp || partition.is_esp())
+        })
+        .collect();
+
+    if matches.len() != 1 {
+        return Err(format!(
+            "Non riesco ad associare in modo univoco la partizione Ready OS prevista (inizio {} B, dimensione {} B). Nessun filesystem verrà creato.",
+            planned.start_bytes, planned.size_bytes
+        ));
+    }
+
+    Ok((matches[0].number, matches[0].path.clone()))
+}
+
+fn create_partitions(plan: &mut ReadyOsInstallPlan) -> Result<(), String> {
     if plan.create_gpt {
         run_checked(
             "parted",
@@ -372,13 +398,30 @@ fn create_partitions(plan: &ReadyOsInstallPlan) -> Result<(), String> {
     run_checked("partprobe", &[plan.device.clone()])?;
     run_checked("udevadm", &["settle".to_owned()])?;
 
-    require_block_device(&plan.root.path).map_err(|_| {
-        "La nuova partizione Ready OS non è comparsa come dispositivo a blocchi.".to_owned()
-    })?;
+    let devices = inspect_devices().map_err(|error| error.to_string())?;
+    let device = devices
+        .iter()
+        .find(|device| device.path == plan.device)
+        .ok_or_else(|| "Il disco è scomparso dopo la creazione delle partizioni.".to_owned())?;
+    let refreshed = inspect_disk_layout(device).map_err(|error| error.to_string())?;
+
+    let (root_number, root_path) =
+        resolve_created_partition(&refreshed, &plan.root, false)?;
+    plan.root.number = root_number;
+    plan.root.path = root_path;
+
+    if let Some(esp) = plan.create_esp.as_mut() {
+        let (esp_number, esp_path) =
+            resolve_created_partition(&refreshed, esp, true)?;
+        esp.number = esp_number;
+        esp.path = esp_path;
+    }
+
+    require_block_device(&plan.root.path)
+        .map_err(|_| "La nuova partizione Ready OS non è comparsa come dispositivo a blocchi.".to_owned())?;
     if let Some(esp) = &plan.create_esp {
-        require_block_device(&esp.path).map_err(|_| {
-            "La nuova partizione EFI non è comparsa come dispositivo a blocchi.".to_owned()
-        })?;
+        require_block_device(&esp.path)
+            .map_err(|_| "La nuova partizione EFI non è comparsa come dispositivo a blocchi.".to_owned())?;
     }
 
     Ok(())
