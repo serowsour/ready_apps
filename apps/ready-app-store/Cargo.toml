@@ -1,0 +1,9 @@
+[package]
+name = "ready-app-store"
+version = "0.1.0"
+edition = "2024"
+license = "LicenseRef-ReadyOS-Proprietary"
+description = "Read-only Ready OS application catalogue frontend"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.11.5" }
