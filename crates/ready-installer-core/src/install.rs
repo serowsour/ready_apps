@@ -651,7 +651,14 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .iter()
-                .any(|value| value == "plasma-meta")
+                .any(|value| value == "plasma-desktop")
+        );
+        assert!(
+            !config["packages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|value| value == "plasma-meta" || value == "firefox")
         );
         assert!(config["disk_config"].get("device_modifications").is_none());
     }
