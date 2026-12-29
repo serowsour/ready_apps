@@ -130,25 +130,12 @@ fn handle_square(
         }
         Some(from) => {
             let mut uci = format!("{from}{square}");
+            let promotion_rank = match game.board.side_to_move() {
+                Color::White => '8',
+                Color::Black => '1',
+            };
             if game.board.piece_on(from) == Some(Piece::Pawn)
-                && matches!(
-                    square.to_string().as_str(),
-                    "a8" | "b8" | "c8" | "d8" | "e8" | "f8" | "g8" | "h8"
-                        | "c8"
-                        | "d8"
-                        | "e8"
-                        | "f8"
-                        | "g8"
-                        | "h8"
-                        | "a1"
-                        | "b1"
-                        | "c1"
-                        | "d1"
-                        | "e1"
-                        | "f1"
-                        | "g1"
-                        | "h1"
-                )
+                && square.to_string().ends_with(promotion_rank)
             {
                 uci.push('q');
             }
