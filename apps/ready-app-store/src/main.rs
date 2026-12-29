@@ -113,14 +113,15 @@ fn fetch_release_index() -> (ReleaseIndex, bool) {
     match remote {
         Some(index) if index.schema_version == 1 => (index, true),
         _ => (
-            serde_json::from_str(include_str!("../../releases/index.json"))
-                .unwrap_or(ReleaseIndex {
+            serde_json::from_str(include_str!("../../releases/index.json")).unwrap_or(
+                ReleaseIndex {
                     schema_version: 1,
                     channel: "source-preview".to_owned(),
                     repository: "https://github.com/serowsour/ready_apps".to_owned(),
                     description: "Local release metadata is unavailable.".to_owned(),
                     apps: Vec::new(),
-                }),
+                },
+            ),
             false,
         ),
     }
@@ -311,7 +312,10 @@ fn build_ui(app: &Application, query: Option<String>) {
                     "Package: {package}\nApp version: {}\nPackage version: {}\nInstalled version: {}\nRelease status: {}\nCatalog: {}\nRelease index: {}",
                     status.latest_version,
                     status.latest_package_version,
-                    status.installed_version.as_deref().unwrap_or("Not installed"),
+                    status
+                        .installed_version
+                        .as_deref()
+                        .unwrap_or("Not installed"),
                     status.record.status,
                     catalog_source,
                     release_source
@@ -436,10 +440,7 @@ fn build_ui(app: &Application, query: Option<String>) {
                 .unwrap_or("Not installed");
             let line = Label::new(Some(&format!(
                 "{} · {} · installed: {} · latest: {}",
-                status.record.name,
-                status.record.status,
-                current,
-                status.latest_package_version
+                status.record.name, status.record.status, current, status.latest_package_version
             )));
             line.set_halign(gtk::Align::Start);
             line.set_hexpand(true);
@@ -468,7 +469,9 @@ fn build_ui(app: &Application, query: Option<String>) {
 
     let trust = Label::new(Some(&format!(
         "{}\nChannel: {}\nRepository: {}\n{}",
-        tr("Package installation remains disabled until Ready OS publishes signed packages and verifies repository metadata."),
+        tr(
+            "Package installation remains disabled until Ready OS publishes signed packages and verifies repository metadata."
+        ),
         release_index.channel,
         release_index.repository,
         release_index.description
