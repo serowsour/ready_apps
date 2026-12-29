@@ -152,7 +152,8 @@ fn build_ui(app: &Application) {
                                 Err(error) => status.set_text(&error),
                             }
                         }
-                        None => status.set_text(tr("Choose a local destination to save this note.").as_ref()),
+                        None => status
+                            .set_text(tr("Choose a local destination to save this note.").as_ref()),
                     }
                 }
                 chooser.destroy();
