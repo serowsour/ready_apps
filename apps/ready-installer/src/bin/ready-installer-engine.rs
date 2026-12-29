@@ -184,6 +184,29 @@ fn read_secure_request(path: &Path) -> Result<InstallRequest, String> {
         .map_err(|error| format!("Richiesta d'installazione non valida: {error}"))
 }
 
+fn parse_metered_state(output: &str) -> Option<bool> {
+    let states: Vec<_> = output.lines().map(str::trim).collect();
+    if states.iter().any(|state| state.eq_ignore_ascii_case("yes")) {
+        Some(true)
+    } else if states.iter().any(|state| state.eq_ignore_ascii_case("no")) {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+fn detect_metered_connection() -> Option<bool> {
+    let output = Command::new("nmcli")
+        .env("LC_ALL", "C")
+        .args(["-g", "GENERAL.METERED", "device", "show"])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    parse_metered_state(&String::from_utf8_lossy(&output.stdout))
+}
+
 fn preflight() -> Result<(), String> {
     if !Path::new("/sys/firmware/efi").is_dir() {
         return Err("Ready OS Installer richiede l'avvio della ISO in modalità UEFI. Riavvia il supporto scegliendo la voce UEFI.".to_owned());
@@ -242,6 +265,16 @@ fn preflight() -> Result<(), String> {
             "Non riesco a raggiungere i mirror Arch. Configura la rete prima di modificare il disco."
                 .to_owned(),
         );
+    }
+
+    match detect_metered_connection() {
+        Some(true) => println!(
+            "NetworkManager segnala una connessione a consumo. Il consenso esplicito al download è stato registrato."
+        ),
+        Some(false) => println!("NetworkManager segnala una connessione non a consumo."),
+        None => println!(
+            "Non è stato possibile determinare se la connessione è a consumo; il consenso esplicito al download è comunque richiesto."
+        ),
     }
 
     if Command::new("mountpoint")
@@ -901,6 +934,13 @@ mod tests {
     #[test]
     fn partition_boundary_arguments_are_explicit_byte_units() {
         assert_eq!(bytes_argument(1_048_576), "1048576B");
+    }
+
+    #[test]
+    fn metered_connection_status_is_interpreted_conservatively() {
+        assert_eq!(parse_metered_state("yes\nno\n"), Some(true));
+        assert_eq!(parse_metered_state("no\n"), Some(false));
+        assert_eq!(parse_metered_state("unknown\n"), None);
     }
 
     #[test]

@@ -33,6 +33,7 @@ pub struct InstallRequest {
     pub expected_layout: DiskLayout,
     pub selected_space: FreeSpace,
     pub confirm_disk_path: String,
+    pub confirm_downloads: bool,
     pub username: String,
     pub hostname: String,
     pub timezone: String,
@@ -56,6 +57,12 @@ impl InstallRequest {
         if self.confirm_disk_path != self.expected_layout.device {
             return Err(PlanError(
                 "Per confermare, inserisci esattamente il percorso del disco selezionato."
+                    .to_owned(),
+            ));
+        }
+        if !self.confirm_downloads {
+            return Err(PlanError(
+                "Conferma esplicitamente il download dei pacchetti Arch prima di installare Ready OS."
                     .to_owned(),
             ));
         }
@@ -512,6 +519,7 @@ mod tests {
             expected_layout: layout,
             selected_space,
             confirm_disk_path,
+            confirm_downloads: true,
             username: "readyuser".to_owned(),
             hostname: "ready-pc".to_owned(),
             timezone: "Europe/Rome".to_owned(),
@@ -623,6 +631,14 @@ mod tests {
         assert!(valid_hostname("ready-pc-01"));
         assert!(!valid_hostname("-ready-pc"));
         assert!(!valid_hostname("ready-pc-"));
+    }
+
+    #[test]
+    fn requires_explicit_consent_to_download_arch_packages() {
+        let layout = windows_layout();
+        let mut req = request(layout.clone(), layout.free_spaces[0].clone());
+        req.confirm_downloads = false;
+        assert!(req.validate().is_err());
     }
 
     #[test]

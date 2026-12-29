@@ -243,8 +243,15 @@ fn request_from_form(
     encrypt: &CheckButton,
     encryption_password: &PasswordEntry,
     encryption_password_confirm: &PasswordEntry,
+    download_consent: &CheckButton,
     final_confirmation: &CheckButton,
 ) -> Result<InstallRequest, String> {
+    if !download_consent.is_active() {
+        return Err(
+            "Conferma di voler scaricare i pacchetti Arch necessari. Il consumo dati può essere elevato."
+                .to_owned(),
+        );
+    }
     if !final_confirmation.is_active() {
         return Err("Conferma la casella di riepilogo prima di procedere.".to_owned());
     }
@@ -274,6 +281,7 @@ fn request_from_form(
         expected_layout: layout,
         selected_space: space,
         confirm_disk_path: confirm_disk.text().trim().to_owned(),
+        confirm_downloads: download_consent.is_active(),
         username: username.text().trim().to_ascii_lowercase(),
         hostname: hostname.text().trim().to_ascii_lowercase(),
         timezone: timezone
@@ -442,6 +450,9 @@ fn build_ui(app: &Application) {
     confirm_disk.set_placeholder_text(Some(
         "Scrivi il percorso del disco, ad esempio /dev/nvme0n1",
     ));
+    let download_consent = CheckButton::with_label(
+        "Accetto di scaricare i pacchetti Arch necessari (il consumo dati può essere elevato).",
+    );
     let final_confirmation = CheckButton::with_label(
         "Confermo il disco, lo spazio e le operazioni indicate nel riepilogo.",
     );
@@ -518,6 +529,7 @@ fn build_ui(app: &Application) {
     root.append(&form);
     root.append(&disk_actions);
     root.append(&encryption_box);
+    root.append(&download_consent);
     root.append(&final_confirmation);
 
     let summary_title = Label::new(Some("Riepilogo installazione"));
@@ -630,6 +642,7 @@ fn build_ui(app: &Application) {
         let encrypt = encrypt.clone();
         let encryption_password = encryption_password.clone();
         let encryption_password_confirm = encryption_password_confirm.clone();
+        let download_consent = download_consent.clone();
         let final_confirmation = final_confirmation.clone();
         let status = status.clone();
         let output = output.clone();
@@ -657,6 +670,7 @@ fn build_ui(app: &Application) {
                 &encrypt,
                 &encryption_password,
                 &encryption_password_confirm,
+                &download_consent,
                 &final_confirmation,
             ) {
                 Ok(request) => request,
