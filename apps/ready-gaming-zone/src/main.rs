@@ -1,4 +1,3 @@
-use gio::prelude::*;
 use gio_unix::DesktopAppInfo;
 use gtk::gio;
 use gtk::prelude::*;
