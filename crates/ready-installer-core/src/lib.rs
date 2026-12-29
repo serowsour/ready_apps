@@ -216,12 +216,7 @@ pub fn inspect_devices() -> Result<Vec<DeviceSummary>, PlanError> {
 
     let is_current_system_disk = |disk_name: &str| {
         current_mount_nodes.iter().any(|mount_node| {
-            node_belongs_to_disk(
-                mount_node,
-                disk_name,
-                &parent_by_name,
-                &physical_disk_names,
-            )
+            node_belongs_to_disk(mount_node, disk_name, &parent_by_name, &physical_disk_names)
         })
     };
 
@@ -631,27 +626,15 @@ mod tests {
             ("cryptroot".to_owned(), "nvme0n1p2".to_owned()),
             ("root".to_owned(), "cryptroot".to_owned()),
         ]);
-        let physical = std::collections::BTreeSet::from([
-            "nvme0n1".to_owned(),
-            "sdb".to_owned(),
-        ]);
+        let physical = std::collections::BTreeSet::from(["nvme0n1".to_owned(), "sdb".to_owned()]);
         assert!(super::node_belongs_to_disk(
-            "root",
-            "nvme0n1",
-            &parents,
-            &physical
+            "root", "nvme0n1", &parents, &physical
         ));
         assert!(super::node_belongs_to_disk(
-            "cryptroot",
-            "nvme0n1",
-            &parents,
-            &physical
+            "cryptroot", "nvme0n1", &parents, &physical
         ));
         assert!(!super::node_belongs_to_disk(
-            "root",
-            "sdb",
-            &parents,
-            &physical
+            "root", "sdb", &parents, &physical
         ));
         assert!(super::node_belongs_to_disk(
             "unresolved-mapper",
