@@ -125,8 +125,9 @@ fn build_ui(app: &Application) {
                             selected_index.set(index);
                             load_current(&image_list, &selected_index, &preview, &status_label);
                         } else {
-                            status_label
-                                .set_text(tr("The selected file is not a supported image.").as_ref());
+                            status_label.set_text(
+                                tr("The selected file is not a supported image.").as_ref(),
+                            );
                         }
                     }
                     Err(error) => status_label.set_text(&error),
