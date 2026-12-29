@@ -56,7 +56,13 @@ fn device_label(device: &DeviceSummary) -> String {
     } else {
         ""
     };
-    format!("{} · {}{} · {}", device.path, format_size(device.size_bytes), status, model)
+    format!(
+        "{} · {}{} · {}",
+        device.path,
+        format_size(device.size_bytes),
+        status,
+        model
+    )
 }
 
 fn free_space_label(space: &FreeSpace) -> String {
@@ -130,14 +136,11 @@ fn load_layout_for_path(
                 free_combo.set_active(Some(0));
             }
             let message = if layout.current_system_disk {
-                "Questo disco contiene il sistema live: non può essere selezionato."
-                    .to_owned()
+                "Questo disco contiene il sistema live: non può essere selezionato.".to_owned()
             } else if layout.removable {
-                "Supporto rimovibile: non supportato come destinazione."
-                    .to_owned()
+                "Supporto rimovibile: non supportato come destinazione.".to_owned()
             } else if layout.read_only {
-                "Disco in sola lettura: non può essere usato."
-                    .to_owned()
+                "Disco in sola lettura: non può essere usato.".to_owned()
             } else if layout.free_spaces.is_empty() {
                 "Non è presente spazio non allocato. Ready Installer non ridimensiona partizioni esistenti."
                     .to_owned()
@@ -399,7 +402,11 @@ fn build_ui(app: &Application) {
     locale.set_active(Some(0));
 
     let keyboard = ComboBoxText::new();
-    for (id, label) in [("it", "Italiano"), ("us", "English US"), ("gb", "English UK")] {
+    for (id, label) in [
+        ("it", "Italiano"),
+        ("us", "English US"),
+        ("gb", "English UK"),
+    ] {
         keyboard.append(Some(id), label);
     }
     keyboard.set_active_id(Some("it"));
@@ -418,7 +425,9 @@ fn build_ui(app: &Application) {
     encryption_password_confirm.set_sensitive(false);
 
     let confirm_disk = Entry::new();
-    confirm_disk.set_placeholder_text(Some("Scrivi il percorso del disco, ad esempio /dev/nvme0n1"));
+    confirm_disk.set_placeholder_text(Some(
+        "Scrivi il percorso del disco, ad esempio /dev/nvme0n1",
+    ));
     let final_confirmation = CheckButton::with_label(
         "Confermo il disco, lo spazio e le operazioni indicate nel riepilogo.",
     );
@@ -438,7 +447,9 @@ fn build_ui(app: &Application) {
     output.set_monospace(true);
     output.set_wrap_mode(gtk::WrapMode::WordChar);
     output.set_vexpand(true);
-    output.buffer().set_text("I messaggi dell'installazione appariranno qui.");
+    output
+        .buffer()
+        .set_text("I messaggi dell'installazione appariranno qui.");
 
     let progress_scroll = ScrolledWindow::new();
     progress_scroll.set_vexpand(true);
@@ -451,16 +462,28 @@ fn build_ui(app: &Application) {
 
     let mut row = 0;
     for (label_text, widget) in [
-        ("Disco di destinazione", disk_combo.clone().upcast::<gtk::Widget>()),
-        ("Spazio non allocato", free_combo.clone().upcast::<gtk::Widget>()),
+        (
+            "Disco di destinazione",
+            disk_combo.clone().upcast::<gtk::Widget>(),
+        ),
+        (
+            "Spazio non allocato",
+            free_combo.clone().upcast::<gtk::Widget>(),
+        ),
         ("Nome utente", username.clone().upcast::<gtk::Widget>()),
         ("Nome PC", hostname.clone().upcast::<gtk::Widget>()),
         ("Fuso orario", timezone.clone().upcast::<gtk::Widget>()),
         ("Lingua", locale.clone().upcast::<gtk::Widget>()),
         ("Tastiera", keyboard.clone().upcast::<gtk::Widget>()),
         ("Password utente", password.clone().upcast::<gtk::Widget>()),
-        ("Ripeti password", password_confirm.clone().upcast::<gtk::Widget>()),
-        ("Conferma disco", confirm_disk.clone().upcast::<gtk::Widget>()),
+        (
+            "Ripeti password",
+            password_confirm.clone().upcast::<gtk::Widget>(),
+        ),
+        (
+            "Conferma disco",
+            confirm_disk.clone().upcast::<gtk::Widget>(),
+        ),
     ] {
         let label = Label::new(Some(label_text));
         label.set_halign(gtk::Align::Start);
@@ -637,7 +660,9 @@ fn build_ui(app: &Application) {
                         receiver,
                         lines: vec!["Richiesta inviata al motore privilegiato.".to_owned()],
                     });
-                    output.buffer().set_text("Richiesta inviata al motore privilegiato.");
+                    output
+                        .buffer()
+                        .set_text("Richiesta inviata al motore privilegiato.");
                     status.set_text("Installazione in corso. Non spegnere il PC.");
                     install_button.set_sensitive(false);
                     refresh_button.set_sensitive(false);
