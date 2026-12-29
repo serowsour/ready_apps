@@ -105,3 +105,35 @@ Ready Apps must not be described as complete or included as a finished default a
 3. each app passes runtime and accessibility checks in Plasma;
 4. destructive/data-loss and malformed-file paths are tested;
 5. the catalog's package versions and minimum OS versions match published signed artifacts.
+
+
+## 2026-12-29 — Rust suite expansion audit
+
+**Scope:** New work on branch `feat/ready-app-suite-phase1`. This is a source review, not a release sign-off.
+
+### New source components
+- `crates/readyos-system`: read-only Linux system snapshot (memory and load average) with advisory recommendations. It does not perform tuning actions.
+- `apps/ready-cli`: read-only `ready status`, `ready doctor`, `ready version` and help commands.
+- `apps/ready-optimizer`: GTK report view over the shared read-only system snapshot.
+- `crates/ready-installer-core`: read-only `lsblk` inventory, parser for machine-readable partition layouts and a conservative no-wipe planning function. It rejects removable/read-only/current-system disks, only accepts GPT plans, requires an existing recognizable ESP on populated disks, and reuses that ESP without formatting it.
+- `apps/ready-installer`: read-only disk inventory view. It is not a full installer and has no partitioning, formatting, encryption execution, bootloader install or recovery executor.
+- `apps/ready-gallery`: adds same-folder image navigation and a 64 MiB input cap. Preview decoding uses a bounded scaled GDK Pixbuf rather than allocating a full-size GTK texture.
+- `apps/ready-chess`: local two-player legal chess moves via the `chess` crate, with move history, undo/restart and queen promotion in the current UI.
+- `apps/ready-gaming-zone`: reads installed XDG desktop entries in the Game category and launches through GIO. It does not run shell commands or download external game installers.
+- `apps/ready-app-store`: prototype source labels; all installation actions remain disabled because the Ready OS signed package repository is not available.
+- `apps/ready-recorder`: explicit WAV capture through `pw-record`, with a visible recording indicator and SIGINT-based stop/finalization.
+- `apps/ready-camera`: explicit PipeWire/GStreamer preview. It currently uses `autovideosink`, so the preview window is provided by GStreamer rather than embedded in the GTK window.
+
+### Review findings and limitations
+- All new components are source prototypes. They have not yet passed the current branch's complete CI in this audit entry.
+- No local Rust compiler, GTK runtime, PipeWire session, camera, QEMU/KVM or Plasma GUI is available here. No local compilation, capture, camera preview, recording, disk operation or visual test is claimed.
+- The installer has no destructive execution path. Its plan generator is not yet a full guided installer and requires more tests for disk topology, GPT edge cases, partition alignment, mountpoint discovery and recovery strategy before any executor is considered.
+- App Store has no signed Ready OS package database, key rotation/revocation model or transaction backend; installation is disabled by design.
+- Optimizer is advice-only; no process killing, service disabling, cache deletion or privileged tuning is implemented.
+- Gallery scales the loaded image to a bounded preview and checks compressed file size, but runtime tests with malformed files and pathological image dimensions are still required.
+- Gaming Zone relies on desktop-entry discovery and must be checked against hidden entries, duplicate IDs, Flatpak exports and launch failures in Plasma.
+- Camera and Recorder need explicit device/portal permission handling, unplug/suspend/device-loss tests, and target-session validation. The current camera preview is not a full camera manager or video recorder.
+- The workspace CI now includes GStreamer development headers. The runtime PipeWire GStreamer plugin is a separate Arch package dependency and is not yet integrated into the live ISO.
+
+### Release gate
+Do not merge these source prototypes as completed end-user applications until the exact PR head passes rustfmt, workspace tests, check, Clippy and desktop-entry validation; Arch package builds and licensing checks are complete; and the apps pass actual Plasma runtime/accessibility tests. Keep installer writes and App Store installs disabled until their separate safety/signature reviews are approved.
