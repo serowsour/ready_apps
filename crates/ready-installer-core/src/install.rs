@@ -156,7 +156,7 @@ fn valid_hostname(value: &str) -> bool {
         && value.as_bytes()[value.len() - 1].is_ascii_alphanumeric()
         && value
             .bytes()
-            .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-')
+            .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == b'-')
 }
 
 fn align_up(value: u64, alignment: u64) -> Option<u64> {
@@ -354,7 +354,7 @@ pub fn build_readyos_install_plan(
 pub fn archinstall_config(request: &InstallRequest) -> Result<Value, PlanError> {
     request.validate()?;
 
-    let packages = [
+    let packages = vec![
         "base",
         "linux",
         "linux-firmware",
