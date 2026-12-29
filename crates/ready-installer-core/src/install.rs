@@ -31,6 +31,7 @@ pub struct ReadyOsInstallPlan {
 pub struct InstallRequest {
     pub expected_layout: DiskLayout,
     pub selected_space: FreeSpace,
+    pub confirm_disk_path: String,
     pub username: String,
     pub hostname: String,
     pub timezone: String,
@@ -42,6 +43,11 @@ pub struct InstallRequest {
 
 impl InstallRequest {
     pub fn validate(&self) -> Result<(), PlanError> {
+        if self.confirm_disk_path != self.expected_layout.device {
+            return Err(PlanError(
+                "Per confermare, inserisci esattamente il percorso del disco selezionato.".to_owned(),
+            ));
+        }
         if !valid_username(&self.username) {
             return Err(PlanError(
                 "Il nome utente deve iniziare con una lettera minuscola o '_' e contenere solo lettere, numeri, '_' o '-'.".to_owned(),
@@ -443,6 +449,7 @@ mod tests {
         InstallRequest {
             expected_layout: layout,
             selected_space,
+            confirm_disk_path: layout.device.clone(),
             username: "readyuser".to_owned(),
             hostname: "ready-pc".to_owned(),
             timezone: "Europe/Rome".to_owned(),
@@ -555,7 +562,7 @@ mod tests {
         let creds = archinstall_credentials("readyuser", "$6$salt$somehash").unwrap();
         assert_eq!(creds["users"][0]["username"], "readyuser");
         assert_eq!(creds["users"][0]["enc_password"], "$6$salt$somehash");
-        assert_eq!(creds["users"][0]["sudo"], true);
+        assert!(creds["users"][0]["sudo"].as_bool().unwrap());
         assert!(archinstall_credentials("readyuser", "plain-password").is_err());
     }
 }
