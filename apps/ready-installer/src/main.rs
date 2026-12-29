@@ -191,20 +191,26 @@ fn update_plan_preview(
     free_combo: &ComboBoxText,
     encrypt: &CheckButton,
     summary: &Label,
-) {
+) -> bool {
     let snapshot = inventory.borrow();
     let Some(layout) = snapshot.selected_layout.as_ref() else {
         summary.set_text("Seleziona un disco valido.");
-        return;
+        return false;
     };
     let Some(space) = selected_space(layout, free_combo) else {
         summary.set_text("Seleziona uno spazio non allocato.");
-        return;
+        return false;
     };
 
     match build_readyos_install_plan(layout, &space) {
-        Ok(plan) => summary.set_text(&plan_summary(&plan, encrypt.is_active())),
-        Err(error) => summary.set_text(&format!("Layout non supportato: {error}")),
+        Ok(plan) => {
+            summary.set_text(&plan_summary(&plan, encrypt.is_active()));
+            true
+        }
+        Err(error) => {
+            summary.set_text(&format!("Layout non supportato: {error}"));
+            false
+        }
     }
 }
 
@@ -502,11 +508,17 @@ fn build_ui(app: &Application) {
         let free_combo = free_combo.clone();
         let summary = summary.clone();
         let install = install.clone();
+        let encrypt = encrypt.clone();
         let confirm = final_confirmation.clone();
         move |combo| {
             if let Some(path) = combo.active_id() {
                 load_layout_for_path(path.as_str(), &inventory, &free_combo, &summary);
-                install.set_sensitive(false);
+                install.set_sensitive(update_plan_preview(
+                    &inventory,
+                    &free_combo,
+                    &encrypt,
+                    &summary,
+                ));
                 confirm.set_active(false);
             }
         }
@@ -520,8 +532,12 @@ fn build_ui(app: &Application) {
         let install = install.clone();
         let confirm = final_confirmation.clone();
         move |_| {
-            update_plan_preview(&inventory, &free_combo, &encrypt, &summary);
-            install.set_sensitive(true);
+            install.set_sensitive(update_plan_preview(
+                &inventory,
+                &free_combo,
+                &encrypt,
+                &summary,
+            ));
             confirm.set_active(false);
         }
     });
@@ -532,9 +548,15 @@ fn build_ui(app: &Application) {
         let inventory = Rc::clone(&inventory);
         let summary = summary.clone();
         let install = install.clone();
+        let encrypt = encrypt.clone();
         move |_| {
             refresh_inventory(&disk_combo, &free_combo, &inventory, &summary);
-            install.set_sensitive(false);
+            install.set_sensitive(update_plan_preview(
+                &inventory,
+                &free_combo,
+                &encrypt,
+                &summary,
+            ));
         }
     });
 
@@ -544,10 +566,16 @@ fn build_ui(app: &Application) {
         let inventory = Rc::clone(&inventory);
         let free_combo = free_combo.clone();
         let summary = summary.clone();
+        let install = install.clone();
         move |check| {
             encryption_password.set_sensitive(check.is_active());
             encryption_password_confirm.set_sensitive(check.is_active());
-            update_plan_preview(&inventory, &free_combo, check, &summary);
+            install.set_sensitive(update_plan_preview(
+                &inventory,
+                &free_combo,
+                check,
+                &summary,
+            ));
         }
     });
 
