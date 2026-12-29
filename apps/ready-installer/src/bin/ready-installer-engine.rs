@@ -26,7 +26,8 @@ fn main() {
 }
 
 fn run() -> Result<(), String> {
-    if libc::geteuid() != 0 {
+    // SAFETY: geteuid has no preconditions and only reads the process credentials.
+    if unsafe { libc::geteuid() } != 0 {
         return Err("The installer engine must be launched through PolicyKit.".to_owned());
     }
 
@@ -160,7 +161,7 @@ fn read_secure_request(path: &Path) -> Result<InstallRequest, String> {
         .and_then(|value| value.to_str())
         .unwrap_or("");
     if !file_name.starts_with("readyos-install-") {
-        return Err("Nome del file di richiesta non valido.".to_owned());
+        return Err("Invalid install request filename.".to_owned());
     }
 
     // Open the file without following symlinks, then validate the opened inode.
@@ -174,7 +175,7 @@ fn read_secure_request(path: &Path) -> Result<InstallRequest, String> {
         .metadata()
         .map_err(|error| format!("Could not verify the install request: {error}"))?;
     if !metadata.is_file() || metadata.len() > 128 * 1024 {
-        return Err("File di richiesta non valido.".to_owned());
+        return Err("Invalid install request file.".to_owned());
     }
 
     let mode = metadata.mode() & 0o777;
@@ -253,7 +254,7 @@ fn preflight() -> Result<(), String> {
         "curl",
     ] {
         if !executable_exists(tool) {
-            return Err(format!("Manca il componente richiesto: {tool}."));
+            return Err(format!("Required component is missing: {tool}."));
         }
     }
 
@@ -261,11 +262,11 @@ fn preflight() -> Result<(), String> {
     let package_version = version
         .split_whitespace()
         .nth(1)
-        .ok_or_else(|| "Versione Archinstall non riconosciuta.".to_owned())?;
+        .ok_or_else(|| "Unrecognized Archinstall version.".to_owned())?;
     let upstream_version = package_version.split('-').next().unwrap_or(package_version);
     if upstream_version != ARCHINSTALL_COMPAT && !upstream_version.starts_with("4.5.") {
         return Err(format!(
-            "Versione Archinstall non ancora verificata ({package_version}). Questa build richiede {ARCHINSTALL_COMPAT}.x."
+            "Unverified Archinstall version ({package_version}). This build requires {ARCHINSTALL_COMPAT}.x."
         ));
     }
 
@@ -293,7 +294,7 @@ fn preflight() -> Result<(), String> {
         Some(true) => println!(
             "NetworkManager reports a metered connection. Explicit download consent has been recorded."
         ),
-        Some(false) => println!("NetworkManager segnala una connessione non a consumo."),
+        Some(false) => println!("NetworkManager reports an unmetered connection."),
         None => println!(
             "Could not determine whether the connection is metered; explicit download consent is still required."
         ),
@@ -332,7 +333,7 @@ fn command_output(program: &str, args: &[&str]) -> Result<String, String> {
         ));
     }
     String::from_utf8(output.stdout)
-        .map_err(|_| format!("{program} ha restituito un output non UTF-8."))
+        .map_err(|_| format!("{program} returned non-UTF-8 output."))
 }
 
 fn ensure_blank_disk(device: &str) -> Result<(), String> {
@@ -503,7 +504,7 @@ fn create_partitions(plan: &mut ReadyOsInstallPlan) -> Result<(), String> {
 
 fn require_block_device(path: &str) -> Result<(), String> {
     let metadata = fs::metadata(path)
-        .map_err(|error| format!("Dispositivo non disponibile {path}: {error}"))?;
+        .map_err(|error| format!("Device unavailable {path}: {error}"))?;
     if !metadata.file_type().is_block_device() {
         return Err(format!("{path} is not a block device."));
     }
@@ -523,7 +524,7 @@ fn run_with_secret(program: &str, args: &[&str], secret: &str) -> Result<String,
         let mut stdin = child
             .stdin
             .take()
-            .ok_or_else(|| format!("Input privato non disponibile per {program}."))?;
+            .ok_or_else(|| format!("Private input is unavailable for {program}."))?;
         stdin
             .write_all(secret.as_bytes())
             .and_then(|_| stdin.write_all(b"\n"))
@@ -533,7 +534,7 @@ fn run_with_secret(program: &str, args: &[&str], secret: &str) -> Result<String,
 
     let output = child
         .wait_with_output()
-        .map_err(|error| format!("Errore durante {program}: {error}"))?;
+        .map_err(|error| format!("Error while running {program}: {error}"))?;
     if !output.status.success() {
         return Err(format!(
             "{program} failed. Check that the passphrase is valid and try again."
@@ -558,7 +559,7 @@ fn hash_password(password: &str) -> Result<String, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|error| format!("Impossibile avviare il generatore hash: {error}"))?;
+        .map_err(|error| format!("Could not start the password hash generator: {error}"))?;
 
     {
         let mut stdin = child
@@ -574,7 +575,7 @@ fn hash_password(password: &str) -> Result<String, String> {
 
     let output = child
         .wait_with_output()
-        .map_err(|error| format!("Errore durante la creazione dell'hash: {error}"))?;
+        .map_err(|error| format!("Error while creating the password hash: {error}"))?;
     if !output.status.success() {
         return Err("OpenSSL could not generate the SHA-512 crypt hash.".to_owned());
     }
@@ -583,9 +584,22 @@ fn hash_password(password: &str) -> Result<String, String> {
         .trim()
         .to_owned();
     if !hash.starts_with("$6$") {
-        return Err("OpenSSL ha restituito un hash non compatibile.".to_owned());
+        return Err("OpenSSL returned an incompatible password hash.".to_owned());
     }
     Ok(hash)
+}
+
+fn ensure_no_signatures(device: &str) -> Result<(), String> {
+    let output = command_output(
+        "wipefs",
+        &["--no-act", "--noheadings", "--output", "TYPE", device],
+    )?;
+    if !output.trim().is_empty() {
+        return Err(format!(
+            "The new partition {device} still contains a filesystem signature; refusing to format it.",
+        ));
+    }
+    Ok(())
 }
 
 fn format_and_mount(
@@ -594,6 +608,7 @@ fn format_and_mount(
     encryption_passphrase: Option<&str>,
 ) -> Result<(), String> {
     if let Some(esp) = &plan.create_esp {
+        ensure_no_signatures(&esp.path)?;
         run_checked(
             "mkfs.fat",
             &[
@@ -605,6 +620,7 @@ fn format_and_mount(
         )?;
     }
 
+    ensure_no_signatures(&plan.root.path)?;
     let root_device = if let Some(passphrase) = encryption_passphrase {
         println!("Creating the LUKS2 volume on the new Ready OS partition only…");
         run_with_secret(
