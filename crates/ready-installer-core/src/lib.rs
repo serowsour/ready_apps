@@ -657,23 +657,48 @@ pub fn inspect_disk_layout(device: &DeviceSummary) -> Result<DiskLayout, PlanErr
         .output()
         .map_err(|error| PlanError(format!("Unable to inspect disk layout: {error}")))?;
 
-    if !output.status.success() {
-        return Err(PlanError(format!(
-            "parted could not inspect {}.",
-            device.path
-        )));
-    }
-
-    let parted_text = String::from_utf8(output.stdout)
-        .map_err(|_| PlanError("parted returned non-UTF-8 output.".to_owned()))?;
-    let mut layout = parse_parted_machine(
-        &device.path,
-        &parted_text,
-        &device.model,
-        device.removable,
-        device.read_only,
-        device.hosts_current_system,
-    )?;
+    let mut layout = if output.status.success() {
+        let parted_text = String::from_utf8(output.stdout)
+            .map_err(|_| PlanError("parted returned non-UTF-8 output.".to_owned()))?;
+        parse_parted_machine(
+            &device.path,
+            &parted_text,
+            &device.model,
+            device.removable,
+            device.read_only,
+            device.hosts_current_system,
+        )?
+    } else {
+        // parted reports an error for a truly blank disk with no partition table.
+        // Fall back only when wipefs also finds no signatures at all.
+        let signatures = Command::new("wipefs")
+            .args(["--no-act", "--noheadings", "--output", "TYPE", &device.path])
+            .output()
+            .map_err(|error| PlanError(format!("Unable to inspect disk signatures: {error}")))?;
+        if !signatures.status.success() || !String::from_utf8_lossy(&signatures.stdout).trim().is_empty() {
+            return Err(PlanError(format!(
+                "parted could not inspect {} and the disk is not demonstrably blank.",
+                device.path
+            )));
+        }
+        let start = MIB;
+        let size = device.size_bytes.saturating_sub(2 * MIB);
+        if size < MIB {
+            return Err(PlanError("Disk is too small to inspect.".to_owned()));
+        }
+        DiskLayout {
+            device: device.path.clone(),
+            size: device.size_bytes,
+            table: None,
+            sector_size: 512,
+            model: device.model.clone(),
+            partitions: Vec::new(),
+            free_spaces: vec![FreeSpace { start, size }],
+            removable: device.removable,
+            read_only: device.read_only,
+            current_system_disk: device.hosts_current_system,
+        }
+    };
 
     let mounts = Command::new("lsblk")
         .args(["--pairs", "--output", "PATH,MOUNTPOINTS"])
