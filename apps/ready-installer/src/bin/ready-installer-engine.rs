@@ -11,7 +11,7 @@ use std::{
     process::{Command, Stdio},
 };
 use tempfile::Builder;
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 const ARCHINSTALL_COMPAT: &str = "4.5";
 const ROOT_MAPPER: &str = "readyos-root";
@@ -133,10 +133,25 @@ fn read_secure_request(path: &Path) -> Result<InstallRequest, String> {
     if canonical_parent != "/tmp" {
         return Err("La richiesta deve trovarsi nella directory temporanea locale.".to_owned());
     }
+    let file_name = path
+        .file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or("");
+    if !file_name.starts_with("readyos-install-") {
+        return Err("Nome del file di richiesta non valido.".to_owned());
+    }
 
-    let metadata = fs::symlink_metadata(path)
-        .map_err(|error| format!("Impossibile leggere la richiesta d'installazione: {error}"))?;
-    if metadata.file_type().is_symlink() || !metadata.is_file() || metadata.len() > 128 * 1024 {
+    // Open the file without following symlinks, then validate the opened inode.
+    // This avoids a symlink swap between a separate metadata check and read.
+    let mut file = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open(path)
+        .map_err(|error| format!("Impossibile aprire la richiesta in modo sicuro: {error}"))?;
+    let metadata = file
+        .metadata()
+        .map_err(|error| format!("Impossibile verificare la richiesta: {error}"))?;
+    if !metadata.is_file() || metadata.len() > 128 * 1024 {
         return Err("File di richiesta non valido.".to_owned());
     }
 
@@ -158,8 +173,14 @@ fn read_secure_request(path: &Path) -> Result<InstallRequest, String> {
         );
     }
 
-    let text = fs::read_to_string(path)
+    let mut text = Zeroizing::new(String::new());
+    file.take(128 * 1024 + 1)
+        .read_to_string(&mut text)
         .map_err(|error| format!("Impossibile leggere la richiesta: {error}"))?;
+    if text.len() > 128 * 1024 {
+        return Err("La richiesta d'installazione supera il limite consentito.".to_owned());
+    }
+
     serde_json::from_str(&text)
         .map_err(|error| format!("Richiesta d'installazione non valida: {error}"))
 }
