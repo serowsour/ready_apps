@@ -56,29 +56,29 @@ impl InstallRequest {
     pub fn validate(&self) -> Result<(), PlanError> {
         if self.confirm_disk_path != self.expected_layout.device {
             return Err(PlanError(
-                "Per confermare, inserisci esattamente il percorso del disco selezionato."
+                "To confirm, enter the exact path of the selected disk."
                     .to_owned(),
             ));
         }
         if self.expected_layout.major_minor.trim().is_empty() {
             return Err(PlanError(
-                "Non è disponibile un identificativo stabile del disco selezionato.".to_owned(),
+                "A stable identifier is not available for the selected disk.".to_owned(),
             ));
         }
         if !self.confirm_downloads {
             return Err(PlanError(
-                "Conferma esplicitamente il download dei pacchetti Arch prima di installare Ready OS."
+                "Explicitly confirm the Arch package download before installing Ready OS."
                     .to_owned(),
             ));
         }
         if !valid_username(&self.username) || self.username == "root" {
             return Err(PlanError(
-                "Il nome utente deve iniziare con una lettera minuscola o '_' e contenere solo lettere, numeri, '_' o '-'.".to_owned(),
+                "The username must start with a lowercase letter or '_' and contain only lowercase letters, numbers, '_' or '-'.".to_owned(),
             ));
         }
         if !valid_hostname(&self.hostname) {
             return Err(PlanError(
-                "Il nome del PC può contenere lettere, numeri e trattini, senza trattini iniziali o finali.".to_owned(),
+                "The computer name may contain letters, numbers and hyphens, but cannot start or end with a hyphen.".to_owned(),
             ));
         }
         if self.password.chars().count() < 12
@@ -86,17 +86,17 @@ impl InstallRequest {
             || self.password.contains('\n')
         {
             return Err(PlanError(
-                "La password dell'utente deve contenere almeno 12 caratteri e non può contenere ritorni a capo.".to_owned(),
+                "The user password must contain at least 12 characters and cannot contain line breaks.".to_owned(),
             ));
         }
         if !SUPPORTED_TIMEZONES.contains(&self.timezone.as_str()) {
-            return Err(PlanError("Fuso orario non supportato.".to_owned()));
+            return Err(PlanError("Unsupported time zone.".to_owned()));
         }
         if !SUPPORTED_LOCALES.contains(&self.locale.as_str()) {
-            return Err(PlanError("Lingua di sistema non supportata.".to_owned()));
+            return Err(PlanError("Unsupported system language.".to_owned()));
         }
         if !SUPPORTED_KEYBOARDS.contains(&self.keyboard.as_str()) {
-            return Err(PlanError("Layout tastiera non supportato.".to_owned()));
+            return Err(PlanError("Unsupported keyboard layout.".to_owned()));
         }
         if let Some(passphrase) = &self.encryption_passphrase
             && (passphrase.chars().count() < 12
@@ -104,7 +104,7 @@ impl InstallRequest {
                 || passphrase.contains('\n'))
         {
             return Err(PlanError(
-                "La passphrase LUKS deve contenere almeno 12 caratteri e non può contenere ritorni a capo.".to_owned(),
+                "The LUKS passphrase must contain at least 12 characters and cannot contain line breaks.".to_owned(),
             ));
         }
         if self.expected_layout.current_system_disk
@@ -112,7 +112,7 @@ impl InstallRequest {
             || self.expected_layout.read_only
         {
             return Err(PlanError(
-                "Non è consentito installare sul disco del sistema live, su supporti rimovibili o su dischi in sola lettura.".to_owned(),
+                "Installation is not allowed on the live system disk, removable media or read-only disks.".to_owned(),
             ));
         }
         if !self
@@ -121,7 +121,7 @@ impl InstallRequest {
             .contains(&self.selected_space)
         {
             return Err(PlanError(
-                "Lo spazio selezionato non corrisponde più all'inventario del disco.".to_owned(),
+                "The selected free-space region no longer matches the disk inventory.".to_owned(),
             ));
         }
         Ok(())
@@ -200,20 +200,20 @@ fn existing_efi_partition(layout: &DiskLayout) -> Result<Option<&Partition>, Pla
 
     if esps.len() > 1 {
         return Err(PlanError(
-            "Sono state trovate più partizioni EFI. La selezione manuale non è ancora supportata."
+            "Multiple EFI partitions were found. Manual selection is not supported yet."
                 .to_owned(),
         ));
     }
     if !layout.partitions.is_empty() && esps.is_empty() {
         return Err(PlanError(
-            "Il disco contiene partizioni ma non una EFI System Partition riconoscibile."
+            "The disk contains partitions but no recognizable EFI System Partition."
                 .to_owned(),
         ));
     }
     if let Some(esp) = esps.first() {
         if !esp.mounted_at.is_empty() {
             return Err(PlanError(
-                "La partizione EFI esistente è già montata. Smontala prima di avviare l'installazione.".to_owned(),
+                "The existing EFI partition is already mounted. Unmount it before starting the installation.".to_owned(),
             ));
         }
         if esp.size < 256 * MIB {
@@ -226,7 +226,7 @@ fn existing_efi_partition(layout: &DiskLayout) -> Result<Option<&Partition>, Pla
             && !esp.fs_type.is_empty()
         {
             return Err(PlanError(
-                "La partizione EFI esistente non usa un filesystem FAT riconosciuto.".to_owned(),
+                "The existing EFI partition does not use a recognized FAT filesystem.".to_owned(),
             ));
         }
     }
@@ -242,17 +242,17 @@ pub fn build_readyos_install_plan(
 ) -> Result<ReadyOsInstallPlan, PlanError> {
     if layout.removable || layout.read_only || layout.current_system_disk {
         return Err(PlanError(
-            "Il disco è rimovibile, in sola lettura oppure contiene il sistema live.".to_owned(),
+            "The disk is removable, read-only or contains the live system.".to_owned(),
         ));
     }
     if layout.table.as_deref().is_some_and(|table| table != "gpt") {
         return Err(PlanError(
-            "Ready OS supporta attualmente solo dischi GPT in modalità UEFI.".to_owned(),
+            "Ready OS currently supports only GPT disks in UEFI mode.".to_owned(),
         ));
     }
     if !layout.free_spaces.contains(selected_space) {
         return Err(PlanError(
-            "Lo spazio selezionato non è più libero su questo disco.".to_owned(),
+            "The selected region is no longer free on this disk.".to_owned(),
         ));
     }
     if selected_space.start < MIB {
@@ -271,14 +271,14 @@ pub fn build_readyos_install_plan(
     if selected_space.size < required_space {
         let minimum_gib = required_space / GIB;
         return Err(PlanError(format!(
-            "Lo spazio libero è insufficiente: servono almeno {minimum_gib} GiB per il layout selezionato."
+            "There is not enough free space: the selected layout requires at least {minimum_gib} GiB."
         )));
     }
 
     let alignment = layout.sector_size.max(MIB);
     let free_end = selected_space
         .end()
-        .ok_or_else(|| PlanError("Limite dello spazio libero non valido.".to_owned()))?;
+        .ok_or_else(|| PlanError("Invalid free-space boundary.".to_owned()))?;
 
     let mut next_number = layout
         .partitions
@@ -311,24 +311,24 @@ pub fn build_readyos_install_plan(
         .map(|esp| esp.start_bytes.saturating_add(esp.size_bytes))
         .unwrap_or(selected_space.start);
     let root_start = align_up(root_start_unaligned, alignment).ok_or_else(|| {
-        PlanError("Allineamento della partizione di sistema non valido.".to_owned())
+        PlanError("Invalid system partition alignment.".to_owned())
     })?;
     let last_usable_byte = free_end
         .checked_sub(sector)
-        .ok_or_else(|| PlanError("Spazio libero troppo piccolo.".to_owned()))?;
+        .ok_or_else(|| PlanError("The free-space region is too small.".to_owned()))?;
     let root_end = align_down(last_usable_byte, sector).ok_or_else(|| {
-        PlanError("Allineamento della partizione di sistema non valido.".to_owned())
+        PlanError("Invalid system partition alignment.".to_owned())
     })?;
     let root_size = root_end
         .checked_sub(root_start)
         .and_then(|size| size.checked_add(sector))
         .ok_or_else(|| {
-            PlanError("Dimensione della partizione di sistema non valida.".to_owned())
+            PlanError("Invalid system partition size.".to_owned())
         })?;
 
     if root_size < MIN_READY_ROOT_BYTES {
         return Err(PlanError(
-            "Dopo aver riservato lo spazio EFI non restano 40 GiB per Ready OS.".to_owned(),
+            "Less than 40 GiB remains for Ready OS after reserving EFI space.".to_owned(),
         ));
     }
 
