@@ -13,7 +13,7 @@ use std::{
 
 const APP_ID: &str = "org.readyos.gallery";
 const MAX_IMAGE_BYTES: u64 = 64 * 1024 * 1024;
-const MAX_IMAGE_PIXELS: u64 = 100_000_000;
+const MAX_PREVIEW_DIMENSION: i32 = 4096;
 const SUPPORTED_IMAGE_EXTENSIONS: &[&str] =
     &["png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "svg"];
 const SUPPORTED_IMAGE_MIME_TYPES: &[&str] = &[
@@ -224,15 +224,14 @@ fn load_current(
         return;
     }
 
-    let file = gtk::gio::File::for_path(&path);
-    match gtk::gdk::Texture::from_file(&file) {
-        Ok(texture) => {
-            let pixels = u64::try_from(texture.width()).unwrap_or(0)
-                .saturating_mul(u64::try_from(texture.height()).unwrap_or(0));
-            if pixels > MAX_IMAGE_PIXELS {
-                status.set_text("L'immagine supera il limite di 100 megapixel.");
-                return;
-            }
+    match gdk_pixbuf::Pixbuf::from_file_at_scale(
+        &path,
+        MAX_PREVIEW_DIMENSION,
+        MAX_PREVIEW_DIMENSION,
+        true,
+    ) {
+        Ok(pixbuf) => {
+            let texture = gtk::gdk::Texture::for_pixbuf(&pixbuf);
             let name = path
                 .file_name()
                 .map(|value| value.to_string_lossy())
@@ -241,7 +240,9 @@ fn load_current(
             let count = images.borrow().len();
             status.set_text(&format!("{} · {} di {}", name, index.get() + 1, count));
         }
-        Err(error) => status.set_text(&format!("Impossibile decodificare l'immagine: {error}")),
+        Err(error) => {
+            status.set_text(&format!("Impossibile decodificare l'immagine: {error}"));
+        }
     }
 }
 
