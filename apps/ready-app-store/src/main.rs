@@ -111,6 +111,10 @@ mod tests {
     #[test]
     fn source_labels_are_explicit() {
         assert!(SourceTrust::ArchOfficial.label().contains("Arch"));
-        assert!(SourceTrust::CommunityRecipe.label().contains("non ufficiale"));
+        assert!(
+            SourceTrust::CommunityRecipe
+                .label()
+                .contains("non ufficiale")
+        );
     }
 }
