@@ -160,7 +160,7 @@ fn build_ui(app: &Application) {
     open_kde.add_css_class("ready-primary");
 
     let status = Label::new(Some(
-        "System controls are provided by KDE and native Linux services.",
+        tr("System controls are provided by KDE and native Linux services.").as_ref(),
     ));
     status.add_css_class("ready-muted");
     status.set_halign(gtk::Align::Start);
@@ -180,7 +180,7 @@ fn build_ui(app: &Application) {
     card.append(&status);
 
     let note = Label::new(Some(
-        "Planned sections stay disabled until their controls are implemented and tested.",
+        tr("Planned sections stay disabled until their controls are implemented and tested.").as_ref(),
     ));
     note.add_css_class("ready-note");
     note.set_halign(gtk::Align::Start);
@@ -215,22 +215,28 @@ fn build_ui(app: &Application) {
             card_title.set_text(tr(section.title).as_ref());
             card_copy.set_text(tr(section.description).as_ref());
             open_kde.set_sensitive(section.delegates_to_kde);
-            open_kde.set_label(tr(if section.delegates_to_kde {
-                "Open System Settings"
-            } else {
-                "Not available yet"
-            });
-            status.set_text(tr(if section.delegates_to_kde {
-                "Open KDE System Settings for this area."
-            } else {
-                "This section is not implemented yet."
-            });
+            open_kde.set_label(
+                tr(if section.delegates_to_kde {
+                    "Open System Settings"
+                } else {
+                    "Not available yet"
+                })
+                .as_ref(),
+            );
+            status.set_text(
+                tr(if section.delegates_to_kde {
+                    "Open KDE System Settings for this area."
+                } else {
+                    "This section is not implemented yet."
+                })
+                .as_ref(),
+            );
         });
     }
 
     let window = ApplicationWindow::builder()
         .application(app)
-        .title("Ready Settings")
+        .title(tr("Ready Settings").as_ref())
         .default_width(1040)
         .default_height(720)
         .child(&root)
