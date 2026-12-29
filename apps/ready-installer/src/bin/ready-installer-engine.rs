@@ -372,11 +372,13 @@ fn create_partitions(plan: &ReadyOsInstallPlan) -> Result<(), String> {
     run_checked("partprobe", &[plan.device.clone()])?;
     run_checked("udevadm", &["settle".to_owned()])?;
 
-    require_block_device(&plan.root.path)
-        .map_err(|_| "La nuova partizione Ready OS non è comparsa come dispositivo a blocchi.".to_owned())?;
+    require_block_device(&plan.root.path).map_err(|_| {
+        "La nuova partizione Ready OS non è comparsa come dispositivo a blocchi.".to_owned()
+    })?;
     if let Some(esp) = &plan.create_esp {
-        require_block_device(&esp.path)
-            .map_err(|_| "La nuova partizione EFI non è comparsa come dispositivo a blocchi.".to_owned())?;
+        require_block_device(&esp.path).map_err(|_| {
+            "La nuova partizione EFI non è comparsa come dispositivo a blocchi.".to_owned()
+        })?;
     }
 
     Ok(())
