@@ -131,24 +131,31 @@ fn handle_square(
             update_status(&game.board, status);
         }
         Some(from) => {
-            let promotion = if game.board.piece_on(from) == Some(Piece::Pawn)
-                && matches!(square.to_string().as_str(), "a8" | "b8" | "c8" | "d8" | "e8" | "f8" | "g8" | "h8" | "a1" | "b1" | "c1" | "d1" | "e1" | "f1" | "g1" | "h1")
+            let mut uci = format!("{from}{square}");
+            if game.board.piece_on(from) == Some(Piece::Pawn)
+                && matches!(
+                    square.to_string().as_str(),
+                    "a8" | "b8" | "c8" | "d8" | "e8" | "f8" | "g8" | "h8"
+                        | "a1" | "b1" | "c1" | "d1" | "e1" | "f1" | "g1" | "h1"
+                )
             {
-                Some(Piece::Queen)
-            } else {
-                None
-            };
-            let chess_move = ChessMove::new(from, square, promotion);
-            if game.board.legal(chess_move) {
-                game.board = game.board.make_move_new(chess_move);
-                game.history.push(game.board.clone());
-                game.selected = None;
-                update_status(&game.board, status);
-            } else if game.board.color_on(square) == Some(game.board.side_to_move()) {
-                game.selected = Some(square);
-                status.set_text(&format!("Selezionato {square}. Scegli la destinazione."));
-            } else {
-                status.set_text("Mossa non legale. Seleziona un'altra destinazione.");
+                uci.push('q');
+            }
+
+            match parse_move(&game.board, &uci) {
+                Ok(next_board) => {
+                    game.board = next_board;
+                    game.history.push(game.board.clone());
+                    game.selected = None;
+                    update_status(&game.board, status);
+                }
+                Err(_) if game.board.color_on(square) == Some(game.board.side_to_move()) => {
+                    game.selected = Some(square);
+                    status.set_text(&format!("Selezionato {square}. Scegli la destinazione."));
+                }
+                Err(_) => {
+                    status.set_text("Mossa non legale. Seleziona un'altra destinazione.");
+                }
             }
         }
     }
