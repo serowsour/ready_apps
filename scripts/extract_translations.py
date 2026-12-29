@@ -62,7 +62,11 @@ def main() -> int:
         json.dumps(translated, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    print(f"Extracted {len(messages)} source strings into {args.output.relative_to(ROOT)}")
+    try:
+        display_path = args.output.resolve().relative_to(ROOT.resolve())
+    except ValueError:
+        display_path = args.output.resolve()
+    print(f"Extracted {len(messages)} source strings into {display_path}")
     return 0
 
 
