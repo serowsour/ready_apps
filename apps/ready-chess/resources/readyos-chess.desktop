@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ready Chess
+Comment=Gioca a scacchi offline
+Exec=ready-chess
+Icon=applications-games
+Terminal=false
+Categories=Game;BoardGame;
+StartupNotify=true
